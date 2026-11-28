@@ -25,6 +25,7 @@ const geistMono = localFont({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://www.peakstate.shop"),
   title: `${siteCopy.brand.trademark} — ${siteCopy.brand.tagline}`,
   description: siteCopy.hero.subheadline,
   icons: {

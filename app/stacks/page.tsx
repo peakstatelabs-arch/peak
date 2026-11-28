@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { saleShareMeta } from "@/app/lib/saleShareImage";
 import { CartProvider } from "@/app/singles/cart/CartContext";
 import { CartDrawer } from "@/app/singles/cart/CartDrawer";
 import { SaleHeader } from "@/app/components/sale/SaleHeader";
@@ -11,6 +12,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Cyber Monday Stacks — Up To 60% Off | Peak State Labs",
   robots: { index: false },
+  ...saleShareMeta("Cyber Monday Stacks — Up To 60% Off | Peak State Labs", undefined),
 };
 
 // Every sale stack on one page (the logo menu's "Shop Sale Stacks").

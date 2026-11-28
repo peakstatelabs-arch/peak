@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { saleShareMeta } from "@/app/lib/saleShareImage";
 import { CartProvider } from "@/app/singles/cart/CartContext";
 import { CartDrawer } from "@/app/singles/cart/CartDrawer";
 import { SaleHeader } from "@/app/components/sale/SaleHeader";
@@ -28,6 +29,7 @@ export const metadata: Metadata = {
   description:
     "Retatrutide, CJC-1295/Ipamorelin and BPC-157/TB-500 in one 10-week system, with 1-on-1 coaching. Cyber Monday pricing.",
   robots: { index: false },
+  ...saleShareMeta("POWER CUT™ — Cyber Monday Sale, Up To 61% Off | Peak State Labs", "Retatrutide, CJC-1295/Ipamorelin and BPC-157/TB-500 in one 10-week system, with 1-on-1 coaching. Cyber Monday pricing."),
 };
 
 // The Black Friday POWER CUT™ page (quiz result for fat loss + muscle).

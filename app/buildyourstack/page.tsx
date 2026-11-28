@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { saleShareMeta } from "@/app/lib/saleShareImage";
 import { CartProvider } from "@/app/singles/cart/CartContext";
 import { CartDrawer } from "@/app/singles/cart/CartDrawer";
 import { SaleHeader } from "@/app/components/sale/SaleHeader";
@@ -29,6 +30,7 @@ export const metadata: Metadata = {
   description:
     "Pick any vials and save: 1 vial 20% off, 2 vials 30%, 3 vials 35%, 4+ vials 40%.",
   robots: { index: false },
+  ...saleShareMeta("Build Your Own Stack — Cyber Monday Sale | Peak State Labs", "Pick any vials and save: 1 vial 20% off, 2 vials 30%, 3 vials 35%, 4+ vials 40%."),
 };
 
 export default async function BuildYourStackPage() {
