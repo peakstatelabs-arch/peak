@@ -4,8 +4,8 @@ import { StackPage } from "@/app/components/sale/StackPage";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "RADIANCE Stack — Black Friday Sale, Up To 60% Off Stacks | Peak State Labs",
-  description: "The RADIANCE stack: GHK-Cu, KPV and BPC-157 + TB-500 skin and gut stack. Black Friday pricing — save up to 40% when you stack.",
+  title: "RADIANCE Stack — Black Friday & Cyber Monday Sale, Up To 60% Off Stacks | Peak State Labs",
+  description: "The RADIANCE stack: GHK-Cu, KPV and BPC-157 + TB-500 skin and gut stack. Black Friday & Cyber Monday pricing — save up to 40% when you stack.",
   robots: { index: false },
 };
 

@@ -9,7 +9,7 @@ import { siteCopy } from "@/content/siteCopy";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Black Friday Stacks — Up To 60% Off | Peak State Labs",
+  title: "Black Friday & Cyber Monday Stacks — Up To 60% Off | Peak State Labs",
   robots: { index: false },
 };
 

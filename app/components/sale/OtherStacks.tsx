@@ -1,7 +1,8 @@
 import { Container } from "@/app/components/Container";
 import { Section } from "@/app/components/Section";
 import { formatUsd } from "@/app/lib/money";
-import { POWERCUT_SALE, POWERCUT_VALUE_CENTS } from "@/app/lib/sale";
+import { POWERCUT_SALE, POWERCUT_VALUE_CENTS, SALE_NAME } from "@/app/lib/sale";
+import { getSalePhase } from "@/app/lib/salePhaseServer";
 import {
   STACKS,
   STACK_ORDER,
@@ -10,7 +11,7 @@ import {
 } from "@/app/lib/bfStacks";
 
 /** "Explore the other stacks" grid + POWER CUT™ + build-your-own. */
-export function OtherStacks({
+export async function OtherStacks({
   current,
   title = "Explore Every Black Friday Stack",
   hidePowerCut = false,
@@ -19,6 +20,8 @@ export function OtherStacks({
   title?: string;
   hidePowerCut?: boolean;
 }) {
+  // Titles are written with "Black Friday"; show the current sale's name.
+  title = title.replace("Black Friday", SALE_NAME[await getSalePhase()]);
   const pcPct = Math.round(
     ((POWERCUT_VALUE_CENTS.single - POWERCUT_SALE.single.saleCents) /
       POWERCUT_VALUE_CENTS.single) *
