@@ -24,9 +24,9 @@ import {
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "POWER CUT™ — Black Friday & Cyber Monday Sale, Up To 61% Off | Peak State Labs",
+  title: "POWER CUT™ — Cyber Monday Sale, Up To 61% Off | Peak State Labs",
   description:
-    "Retatrutide, CJC-1295/Ipamorelin and BPC-157/TB-500 in one 10-week system, with 1-on-1 coaching. Black Friday & Cyber Monday pricing.",
+    "Retatrutide, CJC-1295/Ipamorelin and BPC-157/TB-500 in one 10-week system, with 1-on-1 coaching. Cyber Monday pricing.",
   robots: { index: false },
 };
 

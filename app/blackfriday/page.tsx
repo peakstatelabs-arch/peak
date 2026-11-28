@@ -9,7 +9,7 @@ import { BlackFridayExperience } from "./BlackFridayExperience";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Black Friday & Cyber Monday Sale — Up To 60% Off Stacks | Peak State Labs",
+  title: "Cyber Monday Sale — Up To 60% Off Stacks | Peak State Labs",
   description:
     "Our biggest sale ever. Answer two quick questions and we'll build your stack — up to 60% off.",
 };
