@@ -111,9 +111,10 @@ export function BuildYourStack({ initialSale }: { initialSale: SaleStatus }) {
                     <p className="text-sm text-[var(--primary)]/55">
                       {p.dose} · {supplyFor(slug, 1)} per vial
                     </p>
-                    {slug === "retatrutide" && <RetaPreorderBadge className="mt-1" />}
                   </div>
                 </div>
+                {/* Own row: the text column is too narrow for it on desktop. */}
+                {slug === "retatrutide" && <RetaPreorderBadge className="mt-3 self-start" />}
                 <p className="mt-3 flex-1 text-sm text-[var(--primary)]/70 leading-relaxed">
                   {p.blurb}
                 </p>

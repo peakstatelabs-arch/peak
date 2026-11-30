@@ -348,7 +348,7 @@ export default async function Home() {
                           <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                         </svg>
                         {name}
-                        {name === "Retatrutide" && <RetaPreorderBadge size="xs" />}
+                        {name === "Retatrutide" && <RetaPreorderBadge size="xs" wrap />}
                       </span>
                     ))}
                   </div>
