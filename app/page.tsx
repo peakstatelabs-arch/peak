@@ -3,6 +3,8 @@ import { Section } from "@/app/components/Section";
 import { LogoMenu } from "@/app/components/sale/LogoMenu";
 import { CountdownTimer } from "@/app/components/CountdownTimer";
 import { PricingCard } from "@/app/components/PricingCard";
+import { RetaPreorderBadge } from "@/app/components/reta/RetaPreorderBadge";
+import { RETA_SHIP_DATE, isRetaPreorder } from "@/app/lib/retaPreorder";
 import { BenefitsGrid } from "@/app/components/BenefitsGrid";
 import { UrgencyBanner } from "@/app/components/UrgencyBanner";
 import { TrackedLink } from "@/app/components/TrackedLink";
@@ -284,7 +286,7 @@ export default async function Home() {
                 <PricingCard
                   key={tier.id}
                   {...tier}
-                  shipsBy={siteCopy.pricing.shipsBy}
+                  shipsBy={isRetaPreorder() ? RETA_SHIP_DATE : siteCopy.pricing.shipsBy}
                   initialSale={initialSale}
                 />
               ))}
@@ -334,7 +336,7 @@ export default async function Home() {
                     ].map((name) => (
                       <span
                         key={name}
-                        className="flex h-full w-full items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/10 backdrop-blur px-4 py-2.5 text-center text-sm font-semibold text-balance"
+                        className="flex h-full w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-2xl border border-white/20 bg-white/10 backdrop-blur px-4 py-2.5 text-center text-sm font-semibold text-balance"
                       >
                         <svg
                           className="w-4 h-4 text-[var(--accent)] flex-shrink-0"
@@ -346,6 +348,7 @@ export default async function Home() {
                           <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                         </svg>
                         {name}
+                        {name === "Retatrutide" && <RetaPreorderBadge size="xs" />}
                       </span>
                     ))}
                   </div>

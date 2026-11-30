@@ -7,6 +7,7 @@ import { useSaleStatus, type SaleStatus } from "@/app/lib/useSaleStatus";
 import { trackAddToCartInPostHog } from "@/app/lib/trackAddToCart";
 import { PRODUCT_CUTOUT, product, supplyFor, type ProductSlug } from "@/app/lib/bfStacks";
 import { useMembersGate } from "@/app/components/sale/MembersGate";
+import { RetaPreorderBadge } from "@/app/components/reta/RetaPreorderBadge";
 
 const ORDER: ProductSlug[] = [
   "retatrutide",
@@ -110,6 +111,7 @@ export function BuildYourStack({ initialSale }: { initialSale: SaleStatus }) {
                     <p className="text-sm text-[var(--primary)]/55">
                       {p.dose} · {supplyFor(slug, 1)} per vial
                     </p>
+                    {slug === "retatrutide" && <RetaPreorderBadge className="mt-1" />}
                   </div>
                 </div>
                 <p className="mt-3 flex-1 text-sm text-[var(--primary)]/70 leading-relaxed">

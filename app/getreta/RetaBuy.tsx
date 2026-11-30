@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { RetaPreorderBadge } from "@/app/components/reta/RetaPreorderBadge";
 import { RetaBundlePicker } from "./RetaBundlePicker";
 import { TIERS } from "./retaBundles";
 import { CrossSellStrip } from "@/app/singles/cart/CrossSellStrip";
@@ -22,6 +23,7 @@ export function RetaBuy({ initialSale }: { initialSale?: SaleStatus }) {
           <span className="h-2 w-2 rounded-full bg-[var(--accent)] animate-pulse-slow" />
           <span>GET YOURS</span>
         </div>
+        <RetaPreorderBadge size="md" className="ml-2 align-middle" />
         <h2 className="mt-4 text-3xl sm:text-4xl font-bold tracking-tight">
           Retatrutide, 20mg
         </h2>

@@ -590,3 +590,16 @@ details[open] summary .faq-icon {
 .bf-dark .bg-\[var\(--primary-light\)\] {
   background-color: #1c3563;
 }
+
+/* Retatrutide pre-order badge / notes (app/lib/retaPreorder.ts). Warm amber so
+   it reads as a shipping notice, not another discount. */
+.reta-preorder {
+  border: 1px solid rgba(217, 119, 6, 0.45);
+  background-color: #fff7e6;
+  color: #92400e;
+}
+.bf-dark .reta-preorder {
+  border-color: rgba(251, 191, 36, 0.45);
+  background-color: rgba(251, 191, 36, 0.12);
+  color: #fcd34d;
+}

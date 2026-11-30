@@ -11,6 +11,8 @@ import {
 } from "@/app/lib/sale";
 import { useSaleStatus, type SaleStatus } from "@/app/lib/useSaleStatus";
 import { ADDONS, PRODUCT_CUTOUT, SHORT_NAME, type AddonKey } from "@/app/lib/bfStacks";
+import { RetaPreorderBadge } from "@/app/components/reta/RetaPreorderBadge";
+import { RETA_SHIP_DATE, isRetaPreorder } from "@/app/lib/retaPreorder";
 
 export type PcTier = {
   id: string;
@@ -79,6 +81,11 @@ function ClaimButton({ tier, live, big }: { tier: PcTier; live: boolean; big?: b
       <p className="mt-2 text-center text-xs text-white/50">
         Code {ps.code} is applied for you at checkout.
       </p>
+      {isRetaPreorder() && (
+        <p className="mt-1 text-center text-xs font-semibold text-white/75">
+          Pre-order: your full kit ships {RETA_SHIP_DATE}.
+        </p>
+      )}
     </>
   );
 }
@@ -113,6 +120,7 @@ export function PowerCutPicker({
           ✓ Built from your answers
         </p>
       )}
+      <RetaPreorderBadge size="md" className={fromQuiz ? "mt-3" : ""} />
       <h1 className="mt-3 text-3xl sm:text-5xl font-black tracking-tight leading-tight">
         {fromQuiz ? "Your Stack: " : ""}
         {cyclesLabel(tier)}
@@ -210,6 +218,7 @@ export function PowerCutPicker({
                   <span className="block text-xs text-white/60">
                     {t.name} · {n * 6} vials
                   </span>
+                  <RetaPreorderBadge size="xs" className="mt-1" />
                 </span>
                 <span className="flex items-center gap-3">
                   <span className="flex-shrink-0 text-right tabular-nums">

@@ -172,7 +172,8 @@ export async function POST(req: NextRequest) {
     },
     phone_number_collection: { enabled: true },
     billing_address_collection: "auto",
-    success_url: `${origin}/singles/thankyou?session_id={CHECKOUT_SESSION_ID}`,
+    // pc=1 lets the thank-you page say add-ons ship with the POWER CUT kit.
+    success_url: `${origin}/singles/thankyou?session_id={CHECKOUT_SESSION_ID}${powerCutAddon ? "&pc=1" : ""}`,
     cancel_url: `${origin}/singles?checkout=cancelled`,
     automatic_tax: { enabled: false },
     ...(prefillEmail ? { customer_email: prefillEmail } : {}),

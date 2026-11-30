@@ -14,6 +14,7 @@ import { CrossSellStrip } from "./CrossSellStrip";
 import { CART_CROSSSELL_SLUGS } from "./crossSell";
 import { isStackPriceId } from "./priceCatalog";
 import { useOnPageRestore } from "@/app/lib/useOnPageRestore";
+import { RETA_SHIP_DATE, isRetaPreorder, isRetaPriceId } from "@/app/lib/retaPreorder";
 
 export function CartDrawer() {
   const {
@@ -29,7 +30,13 @@ export function CartDrawer() {
   // Only render lines after client-side rehydration. Server rendered with
   // an empty cart; we must match that on the first client paint to avoid
   // hydration mismatches, then swap in the real state.
-  const lines = hydrated ? allLines : [];
+  // Retatrutide is on pre-order until it ships: mark it however it was added
+  // (stack pages, build-your-own, old carts), so the split notice is right.
+  const lines = (hydrated ? allLines : []).map((l) =>
+    isRetaPreorder() && isRetaPriceId(l.priceId)
+      ? { ...l, preorder: true, shipsBy: RETA_SHIP_DATE }
+      : l,
+  );
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   // Tapping Back from Stripe restores this page as it was left: unlock the
@@ -522,52 +529,22 @@ function SplitShipmentNotice({
   }
 
   return (
-    <div className="rounded-xl border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-4 py-3">
-      <div className="flex items-center gap-2">
-        <svg
-          className="w-4 h-4 flex-shrink-0 text-[var(--accent-dark)]"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth={2}
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M9 17a2 2 0 11-4 0 2 2 0 014 0zm10 0a2 2 0 11-4 0 2 2 0 014 0z"
-          />
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 001 1h1m-2-8h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01.052.316V16a1 1 0 01-1 1h-1"
-          />
-        </svg>
-        <p className="text-xs font-bold uppercase tracking-wider text-[var(--accent-dark)]">
-          Your order ships in 2 shipments
-        </p>
-      </div>
-
-      <ul className="mt-2.5 space-y-1.5">
-        <li className="flex gap-2 text-xs text-[var(--primary)]/70">
-          <span className="font-bold text-[var(--primary)] whitespace-nowrap">
-            Ships now:
-          </span>
-          <span>{inStockLines.map(lineLabel).join(", ")}</span>
+    <div className="reta-preorder rounded-xl px-3.5 py-2.5">
+      <p className="text-xs font-bold uppercase tracking-wider">
+        Ships in 2 packages · both free
+      </p>
+      <ul className="mt-1.5 space-y-1">
+        <li className="flex gap-2 text-xs">
+          <span className="font-bold whitespace-nowrap">Now:</span>
+          <span className="opacity-90">{inStockLines.map(lineLabel).join(", ")}</span>
         </li>
         {Array.from(byDate.entries()).map(([date, group]) => (
-          <li key={date} className="flex gap-2 text-xs text-[var(--primary)]/70">
-            <span className="font-bold text-[var(--primary)] whitespace-nowrap">
-              Ships {date}:
-            </span>
-            <span>{group.map(lineLabel).join(", ")}</span>
+          <li key={date} className="flex gap-2 text-xs">
+            <span className="font-bold whitespace-nowrap">{date}:</span>
+            <span className="opacity-90">{group.map(lineLabel).join(", ")}</span>
           </li>
         ))}
       </ul>
-
-      <p className="mt-2.5 text-[11px] leading-relaxed text-[var(--primary)]/55">
-        Both shipments are free — you&rsquo;re only charged once, today. Pre-order
-        vials follow as soon as they&rsquo;re ready.
-      </p>
     </div>
   );
 }
@@ -608,7 +585,7 @@ function CartLineRow({
             </p>
             <p className="text-xs text-[var(--primary)]/60">{line.dose}</p>
             {line.preorder && (
-              <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--accent)]/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--accent-dark)]">
+              <span className="reta-preorder mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
                 Pre-order
                 {line.shipsBy ? ` · Ships ${line.shipsBy}` : ""}
               </span>

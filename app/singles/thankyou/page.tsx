@@ -14,6 +14,14 @@ import {
   isCompleteContact,
   phoneLast4,
 } from "@/app/lib/smsOptIn";
+import { RetaPreorderBadge, RetaShipNote } from "@/app/components/reta/RetaPreorderBadge";
+import {
+  RETA_SHIP_DATE,
+  isRetaPreorder,
+  isRetaPriceId,
+  retaShippingFor,
+  retaShippingNote,
+} from "@/app/lib/retaPreorder";
 
 export const metadata: Metadata = {
   title: "Order Confirmed — Peak State Labs",
@@ -27,6 +35,7 @@ type OrderLine = {
   name: string;
   quantity: number;
   amountCents: number;
+  isReta: boolean;
 };
 
 type OrderSummary = {
@@ -85,6 +94,7 @@ async function fetchOrder(sessionId: string): Promise<OrderSummary | null> {
         // Regular price before discounts, so each line matches the Stripe
         // receipt; the discount is shown as its own row below.
         amountCents: li.amount_subtotal ?? 0,
+        isReta: isRetaPriceId(priceId),
       });
     }
 
@@ -169,9 +179,9 @@ function formatUsd(cents: number, currency = "USD"): string {
 export default async function SinglesThankYouPage({
   searchParams,
 }: {
-  searchParams: Promise<{ session_id?: string }>;
+  searchParams: Promise<{ session_id?: string; pc?: string }>;
 }) {
-  const { session_id } = await searchParams;
+  const { session_id, pc } = await searchParams;
   // The SMS contact is looked up on its own (no price allowlist), so sale
   // orders and any future pricing changes still get the customer's details.
   const [order, smsContact] = session_id
@@ -181,6 +191,14 @@ export default async function SinglesThankYouPage({
       ])
     : [null, null];
   const firstName = order?.shippingName?.trim().split(/\s+/)[0];
+  // Retatrutide is on pre-order: say how this order ships. POWER CUT™ add-on
+  // orders (pc=1) go out with the kit, which ships on the Reta date.
+  const retaShipping =
+    order && isRetaPreorder() ? retaShippingFor(order.lines) : "none";
+  const powerCutAddon = pc === "1" && isRetaPreorder();
+  const shipNote = powerCutAddon
+    ? `These ship with your POWER CUT\u2122 kit on ${RETA_SHIP_DATE}.`
+    : retaShippingNote(retaShipping);
 
   return (
     <div className="min-h-screen bg-white text-[var(--primary)]">
@@ -221,8 +239,15 @@ export default async function SinglesThankYouPage({
 
               <p className="mt-6 text-lg sm:text-xl text-[var(--primary)]/70 animate-fade-in-up stagger-1">
                 You&rsquo;ve chosen precision over guesswork. Lab-tested,
-                99%+ purity compounds — leaving the lab within 24 hours.
+                99%+ purity compounds
+                {shipNote ? "." : " — leaving the lab within 24 hours."}
               </p>
+
+              {shipNote && (
+                <RetaShipNote className="mt-5 mx-auto w-fit max-w-full text-left">
+                  {shipNote}
+                </RetaShipNote>
+              )}
 
               {order?.email && (
                 <p className="mt-4 text-sm text-[var(--primary)]/60 animate-fade-in-up stagger-2">
@@ -272,6 +297,9 @@ export default async function SinglesThankYouPage({
                           <p className="text-sm text-[var(--primary)]/60">
                             Qty {line.quantity}
                           </p>
+                          {line.isReta && retaShipping !== "none" && (
+                            <RetaPreorderBadge size="xs" className="mt-1" />
+                          )}
                         </div>
                         <p className="font-bold text-[var(--primary)] whitespace-nowrap">
                           {formatUsd(line.amountCents, order.currency)}
@@ -366,10 +394,20 @@ export default async function SinglesThankYouPage({
 
               <div className="space-y-6">
                 {[
-                  {
-                    title: "Your Compounds Ship Within 24 Hours.",
-                    body: "Your vials are pulled, packed, and dispatched with tracking. You'll receive a shipping notification the moment they leave the lab. International orders add standard customs transit on top of that.",
-                  },
+                  powerCutAddon || retaShipping === "all-reta"
+                    ? {
+                        title: `Your Order Ships ${RETA_SHIP_DATE}.`,
+                        body: "Your vials are packed and dispatched with tracking. You'll receive a shipping notification the moment they leave the lab. International orders add standard customs transit on top of that.",
+                      }
+                    : retaShipping === "split"
+                      ? {
+                          title: "Your Order Ships in 2 Packages.",
+                          body: `Everything except Retatrutide ships within 24 hours; your Retatrutide follows on ${RETA_SHIP_DATE}. Both ship free with tracking, and you'll get a shipping notification for each.`,
+                        }
+                      : {
+                          title: "Your Compounds Ship Within 24 Hours.",
+                          body: "Your vials are pulled, packed, and dispatched with tracking. You'll receive a shipping notification the moment they leave the lab. International orders add standard customs transit on top of that.",
+                        },
                   {
                     title: "Run the Protocol With Precision.",
                     body: "The compound is one variable. Dose, timing, and sequence are the others. Treat them with the same rigor as the vial itself.",

@@ -6,6 +6,8 @@ import { SmsOptIn } from "@/app/components/SmsOptIn";
 import { LegalLinks } from "@/app/components/LegalPage";
 import { PowerCutAddonOffer } from "@/app/components/sale/PowerCutAddonOffer";
 import { getSaleStatus } from "@/app/lib/salePhaseServer";
+import { RetaShipNote } from "@/app/components/reta/RetaPreorderBadge";
+import { RETA_SHIP_DATE, isRetaPreorder } from "@/app/lib/retaPreorder";
 import {
   fetchCheckoutContact,
   isCompleteContact,
@@ -67,6 +69,12 @@ export default async function ThankYouPage({
                 build lean muscle, you are now operating on a structured,
                 scientific timeline.
               </p>
+
+              {isRetaPreorder() && (
+                <RetaShipNote className="mt-5 mx-auto w-fit max-w-full text-left">
+                  Your POWER CUT&trade; kit ships {RETA_SHIP_DATE}. You&rsquo;ll get tracking when it leaves the lab.
+                </RetaShipNote>
+              )}
 
               {/* Hero Image */}
               <div className="mt-10 relative flex items-center justify-center animate-drop-in">

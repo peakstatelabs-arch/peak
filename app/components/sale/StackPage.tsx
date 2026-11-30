@@ -15,6 +15,7 @@ import {
 } from "@/app/components/productPage/ProductPageParts";
 import { formatUsd } from "@/app/lib/money";
 import { SALE_NAME } from "@/app/lib/sale";
+import { RetaPreorderBadge } from "@/app/components/reta/RetaPreorderBadge";
 import { getSaleStatus } from "@/app/lib/salePhaseServer";
 import {
   PRODUCT_CUTOUT,
@@ -114,6 +115,7 @@ export async function StackPage({
                     <span className="text-xs font-bold uppercase tracking-[0.2em] text-white/60">
                       The {stack.name} stack
                     </span>
+                    {stack.items.includes("retatrutide") && <RetaPreorderBadge size="md" />}
                   </div>
                   <h1 className="mt-6 text-balance text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight">
                     {stack.headline[0]}
@@ -156,7 +158,7 @@ export async function StackPage({
             </Container>
           </section>
 
-          <TrustBar />
+          <TrustBar reta={stack.items.includes("retatrutide")} />
 
           {/* ── What's inside ────────────────────────────────────── */}
           <Section className="bg-white">
@@ -211,7 +213,7 @@ export async function StackPage({
                     Get {stack.name} — save up to {best.pct}%
                   </a>
                   <HeroProof>
-                    <StockPill />
+                    <StockPill reta={stack.items.includes("retatrutide")} />
                   </HeroProof>
                 </div>
               </div>

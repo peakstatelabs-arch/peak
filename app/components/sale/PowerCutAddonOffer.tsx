@@ -14,6 +14,7 @@ import {
   supplyFor,
   type ProductSlug,
 } from "@/app/lib/bfStacks";
+import { RETA_SHIP_DATE, isRetaPreorder } from "@/app/lib/retaPreorder";
 
 // Already inside POWER CUT™, so never offered as an add-on.
 const IN_POWERCUT: ProductSlug[] = ["retatrutide", "cjc-ipamorelin", "bpc-tb500"];
@@ -104,7 +105,8 @@ export function PowerCutAddonOffer({
         </h2>
         <p className="mt-2 text-white/70">
           Your POWER CUT&trade; already unlocked our top discount. Add any of
-          these to round out your results — ships with your order.
+          these to round out your results — ships with your
+          {isRetaPreorder() ? ` kit on ${RETA_SHIP_DATE}.` : " order."}
         </p>
         <div className="mt-6 space-y-3">
           {picks.map((p) => {

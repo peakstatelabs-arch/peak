@@ -4,6 +4,7 @@ import { useCart } from "./CartContext";
 import { readClientContact } from "@/app/lib/clientContact";
 import { trackAddToCartInPostHog } from "@/app/lib/trackAddToCart";
 import { CROSS_SELL, type CrossSellItem } from "./crossSell";
+import { RetaPreorderBadge } from "@/app/components/reta/RetaPreorderBadge";
 
 type Props = {
   slugs: string[];
@@ -112,6 +113,7 @@ export function CrossSellStrip({
                   <p className="text-xs font-semibold text-[var(--primary)]/60">
                     {i.priceLabel}
                   </p>
+                  {i.slug === "retatrutide" && <RetaPreorderBadge size="xs" className="mt-0.5" />}
                 </div>
               </div>
               <p className="mt-1.5 text-[11px] leading-snug text-[var(--primary)]/60">
@@ -156,6 +158,7 @@ export function CrossSellStrip({
               <p className="truncate text-xs text-[var(--primary)]/55">
                 {i.blurb} · {i.priceLabel}
               </p>
+              {i.slug === "retatrutide" && <RetaPreorderBadge size="xs" className="mt-0.5" />}
             </div>
             <button
               type="button"

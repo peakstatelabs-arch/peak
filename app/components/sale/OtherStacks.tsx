@@ -3,6 +3,7 @@ import { Section } from "@/app/components/Section";
 import { formatUsd } from "@/app/lib/money";
 import { POWERCUT_SALE, POWERCUT_VALUE_CENTS, SALE_NAME } from "@/app/lib/sale";
 import { getSalePhase } from "@/app/lib/salePhaseServer";
+import { RetaPreorderBadge } from "@/app/components/reta/RetaPreorderBadge";
 import {
   STACKS,
   STACK_ORDER,
@@ -36,6 +37,7 @@ export async function OtherStacks({
       image: "/power-cut-stack-v2.webp",
       from: POWERCUT_SALE.single.saleCents,
       pct: pcPct,
+      reta: true,
     },
   ];
   const cards = [
@@ -52,6 +54,7 @@ export async function OtherStacks({
         image: st.heroBySets?.[st.defaultHeroSets ?? 1] ?? st.hero,
         from: p.price,
         pct: p.pct,
+        reta: st.items.includes("retatrutide"),
       };
     }),
   ];
@@ -81,6 +84,7 @@ export async function OtherStacks({
               />
               <div className="min-w-0">
                 <p className="text-lg font-extrabold text-[var(--primary)]">{c.name}</p>
+                {c.reta && <RetaPreorderBadge size="xs" className="mb-1" />}
                 <p className="text-sm text-[var(--primary)]/70 leading-snug">{c.tagline}</p>
                 <p className="mt-1.5 text-sm font-bold text-[var(--primary)]">
                   From {formatUsd(c.from)}{" "}

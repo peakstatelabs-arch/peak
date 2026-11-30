@@ -12,6 +12,8 @@ import { MemberBanner } from "@/app/components/member/MemberBanner";
 import { HeaderCrossLink } from "@/app/components/HeaderCrossLink";
 import { ViewCartButton } from "@/app/singles/cart/ViewCartButton";
 import { TrackedLink } from "@/app/components/TrackedLink";
+import { RetaPreorderBadge } from "@/app/components/reta/RetaPreorderBadge";
+import { RETA_SHIP_DATE, isRetaPreorder } from "@/app/lib/retaPreorder";
 
 /** Look up testimonials by id, showing each reviewer name only once. */
 export function pickReviews(ids: string[]): Review[] {
@@ -21,7 +23,9 @@ export function pickReviews(ids: string[]): Review[] {
     .filter((r, i, arr) => arr.findIndex((x) => x.name === r.name) === i);
 }
 
-export function StockPill() {
+/** `reta`: Retatrutide is on pre-order, so show its ship date instead. */
+export function StockPill({ reta = false }: { reta?: boolean } = {}) {
+  if (reta && isRetaPreorder()) return <RetaPreorderBadge size="md" />;
   return (
     <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50 border border-emerald-200 px-3.5 py-1.5">
       <span className="relative flex h-2.5 w-2.5 shrink-0">
@@ -53,14 +57,16 @@ function TrustItem({ children }: { children: ReactNode }) {
   );
 }
 
-export function TrustBar() {
+export function TrustBar({ reta = false }: { reta?: boolean } = {}) {
   return (
     <div className="border-y border-[var(--border)] bg-[var(--muted)]">
       <Container className="py-5">
         <div className="mx-auto grid max-w-sm grid-cols-2 gap-x-4 gap-y-3 sm:flex sm:max-w-none sm:flex-wrap sm:items-center sm:justify-center sm:gap-x-8">
           <TrustItem>Third-party COA</TrustItem>
           <TrustItem>99%+ purity</TrustItem>
-          <TrustItem>Ships within 24 hrs</TrustItem>
+          <TrustItem>
+            {reta && isRetaPreorder() ? `Pre-order · ships ${RETA_SHIP_DATE}` : "Ships within 24 hrs"}
+          </TrustItem>
           <TrustItem>1-on-1 coaching</TrustItem>
         </div>
       </Container>

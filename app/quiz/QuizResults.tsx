@@ -17,6 +17,7 @@ import {
   goalMeta,
   reviewCategoriesForGoal,
 } from "./quizConfig";
+import { RetaPreorderBadge } from "@/app/components/reta/RetaPreorderBadge";
 
 /* ─────────────────────────── Testimonial picker ────────────────────────── */
 
@@ -372,6 +373,7 @@ function AddOnCard({
             </p>
           </div>
           <p className="text-xs text-[var(--primary)]/60">{dose}</p>
+          {slug === "retatrutide" && <RetaPreorderBadge size="xs" className="mt-1" />}
           <p className="mt-2 text-sm text-[var(--primary)]/70 leading-snug">
             {reason}
           </p>
@@ -448,6 +450,7 @@ function StackDownsell({
               )}{" "}
               · {single.dose} · single vial
             </p>
+            {single.slug === "retatrutide" && <RetaPreorderBadge size="xs" className="mt-1" />}
           </div>
         </div>
 
@@ -608,6 +611,7 @@ export function QuizResults({
                   <span className="text-sm text-[var(--primary)]/60">
                     {recommendation.primary.dose} · single vial
                   </span>
+                  {recommendation.primary.slug === "retatrutide" && <RetaPreorderBadge size="xs" />}
                 </div>
                 <div className="mt-4">
                   <AddToCartButton

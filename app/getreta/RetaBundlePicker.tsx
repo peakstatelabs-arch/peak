@@ -1,6 +1,7 @@
 "use client";
 
 import { useCart, formatUsd } from "@/app/singles/cart/CartContext";
+import { RETA_SHIP_DATE, isRetaPreorder } from "@/app/lib/retaPreorder";
 import { readClientContact } from "@/app/lib/clientContact";
 import { trackAddToCartInPostHog } from "@/app/lib/trackAddToCart";
 import { RETA, TIERS, tierPricing } from "./retaBundles";
@@ -193,6 +194,11 @@ export function RetaBundlePicker({ selected, onSelect, initialSale }: Props) {
         Add {tier.vials > 1 ? `${tier.vials} Vials` : "to Cart"} — {formatUsd(discounted)}
       </button>
 
+      {isRetaPreorder() && (
+        <p className="mt-2 text-center text-xs font-semibold text-[var(--primary)]/75">
+          Pre-order: ships {RETA_SHIP_DATE}. Add other vials and they ship now.
+        </p>
+      )}
       {live ? (
         <p className="mt-2 text-center text-xs font-semibold text-[var(--accent-dark)]">
           {onSale

@@ -10,6 +10,7 @@ import { AddToCartButton } from "./cart/AddToCartButton";
 import { SourceBackLink } from "@/app/components/SourceBackLink";
 import { SINGLES_PRICE_IDS, type SinglesProductSlug } from "./cart/priceCatalog";
 import { BULK_DISCOUNTS_LIVE, BULK_TIERS } from "@/app/lib/bulkDiscount";
+import { RETA_SHIP_DATE, isRetaPreorder } from "@/app/lib/retaPreorder";
 import { getSaleStatus } from "@/app/lib/salePhaseServer";
 import { SALE_NAME } from "@/app/lib/sale";
 import { RetaCardBuy } from "./cart/RetaCardBuy";
@@ -205,6 +206,14 @@ function PlaceholderImage({ label }: { label: string }) {
   );
 }
 
+/** Retatrutide shows as a pre-order until it ships (app/lib/retaPreorder.ts). */
+function withRetaPreorder(list: Product[]): Product[] {
+  if (!isRetaPreorder()) return list;
+  return list.map((p) =>
+    p.id === "retatrutide" ? { ...p, preorder: true, shipsBy: RETA_SHIP_DATE } : p,
+  );
+}
+
 export default async function SinglesCatalog() {
   const initialSale = await getSaleStatus();
   return (
@@ -325,7 +334,7 @@ export default async function SinglesCatalog() {
                 </div>
               ) : null}
               <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
-                {products.map((product) => (
+                {withRetaPreorder(products).map((product) => (
                   <div
                     key={product.id}
                     id={product.id}

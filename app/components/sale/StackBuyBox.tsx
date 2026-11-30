@@ -7,6 +7,8 @@ import { formatUsd } from "@/app/lib/money";
 import { nextSaleStep, nextStepAction, pctOff, SALE_NAME } from "@/app/lib/sale";
 import { useSaleStatus, type SaleStatus } from "@/app/lib/useSaleStatus";
 import { trackAddToCartInPostHog } from "@/app/lib/trackAddToCart";
+import { RetaPreorderBadge } from "@/app/components/reta/RetaPreorderBadge";
+import { RETA_SHIP_DATE, isRetaPreorder } from "@/app/lib/retaPreorder";
 import {
   ADDONS,
   SHORT_NAME,
@@ -97,6 +99,9 @@ export function StackBuyBox({
           <span className="h-2 w-2 rounded-full bg-[var(--accent)] animate-pulse-slow" />
           <span>{SALE_NAME[sale.phase].toUpperCase()} PRICING</span>
         </div>
+        {stack.items.includes("retatrutide") && (
+          <RetaPreorderBadge size="md" className="ml-2 align-middle" />
+        )}
         <h2 className="mt-4 text-3xl sm:text-4xl font-bold tracking-tight">
           {fromQuiz ? `Your ${stack.name} Stack` : `The ${stack.name} Stack`}
         </h2>
@@ -276,6 +281,13 @@ export function StackBuyBox({
           <p className="mt-2 text-center text-xs font-semibold text-[var(--accent-dark)]">
             Sale price applied automatically at checkout. No code needed.
           </p>
+          {isRetaPreorder() && lines.some((l) => l.slug === "retatrutide") && (
+            <p className="mt-1.5 text-center text-xs font-semibold text-[var(--primary)]/70">
+              {lines.every((l) => l.slug === "retatrutide")
+                ? `Pre-order: Retatrutide ships ${RETA_SHIP_DATE}.`
+                : `Ships in 2 packages: Retatrutide on ${RETA_SHIP_DATE}, the rest now.`}
+            </p>
+          )}
         </div>
         <CrossSellStrip
           slugs={["retatrutide", "cjc-ipamorelin", "bpc-tb500", "nad", "kpv", "ghk-cu"].filter(

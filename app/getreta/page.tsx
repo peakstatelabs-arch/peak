@@ -17,6 +17,8 @@ import { TIERS, tierPricing } from "./retaBundles";
 import { SalePriceInline } from "@/app/components/SalePrice";
 import { SaleBar } from "@/app/components/SaleUrgency";
 import { CoaSection } from "@/app/components/productPage/ProductPageParts";
+import { RetaPreorderBadge } from "@/app/components/reta/RetaPreorderBadge";
+import { RETA_SHIP_DATE, isRetaPreorder } from "@/app/lib/retaPreorder";
 
 // Rendered per request: the sale state depends on the clock + preview cookie.
 export const dynamic = "force-dynamic";
@@ -122,6 +124,7 @@ const faqs = [
 ];
 
 function StockPill() {
+  if (isRetaPreorder()) return <RetaPreorderBadge size="md" />;
   return (
     <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50 border border-emerald-200 px-3.5 py-1.5">
       <span className="relative flex h-2.5 w-2.5 shrink-0">
@@ -320,7 +323,9 @@ export default async function GetRetaPage() {
               <div className="mx-auto grid max-w-sm grid-cols-2 gap-x-4 gap-y-3 sm:flex sm:max-w-none sm:flex-wrap sm:items-center sm:justify-center sm:gap-x-8">
                 <TrustItem>Third-party COA</TrustItem>
                 <TrustItem>99%+ purity</TrustItem>
-                <TrustItem>Ships within 24 hrs</TrustItem>
+                <TrustItem>
+                  {isRetaPreorder() ? `Pre-order · ships ${RETA_SHIP_DATE}` : "Ships within 24 hrs"}
+                </TrustItem>
                 <TrustItem>1-on-1 coaching</TrustItem>
               </div>
             </Container>
@@ -741,7 +746,11 @@ export default async function GetRetaPage() {
               <div className="max-w-3xl mx-auto text-center">
                 <div className="inline-flex items-center gap-2 rounded-full border border-[var(--accent)]/40 bg-[var(--accent)]/15 px-4 py-2 text-sm font-bold tracking-wider text-[var(--accent)]">
                   <span className="h-2 w-2 rounded-full bg-[var(--accent)] animate-pulse-slow" />
-                  <span>IN STOCK • SHIPS IN 24 HRS</span>
+                  <span>
+                    {isRetaPreorder()
+                      ? `PRE-ORDER • SHIPS ${RETA_SHIP_DATE.toUpperCase()}`
+                      : "IN STOCK • SHIPS IN 24 HRS"}
+                  </span>
                 </div>
                 <h2 className="mt-6 text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight">
                   Start Your Cycle Today
