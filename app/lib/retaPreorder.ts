@@ -13,6 +13,9 @@ export const RETA_SHIP_DATE = "Dec 7";
 /** Last moment the pre-order messaging shows (end of Dec 7, ET). */
 export const RETA_PREORDER_ENDS_AT_MS = Date.parse("2026-12-07T23:59:59.999-05:00");
 
+/** Ship day starts (midnight ET, Dec 7): what the home-page countdown counts to. */
+export const RETA_SHIPS_AT_MS = Date.parse("2026-12-07T00:00:00.000-05:00");
+
 export const RETA_PREORDER_BADGE = `Pre-order · Ships ${RETA_SHIP_DATE}`;
 
 export function isRetaPreorder(nowMs: number = Date.now()): boolean {

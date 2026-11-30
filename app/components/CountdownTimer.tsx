@@ -6,16 +6,20 @@ import { getEasternShippingState } from "@/app/lib/easternTime";
 interface CountdownTimerProps {
   label?: string;
   labelAfterCutoff?: string;
+  /** Count down to this moment instead of the daily shipping cutoff (adds Days; hides at zero). */
+  targetMs?: number;
 }
 
 interface TimeLeft {
+  days: number;
   hours: number;
   minutes: number;
   seconds: number;
 }
 
-export function CountdownTimer({ label, labelAfterCutoff }: CountdownTimerProps) {
+export function CountdownTimer({ label, labelAfterCutoff, targetMs }: CountdownTimerProps) {
   const [timeLeft, setTimeLeft] = useState<TimeLeft>({
+    days: 0,
     hours: 0,
     minutes: 0,
     seconds: 0,
@@ -25,16 +29,29 @@ export function CountdownTimer({ label, labelAfterCutoff }: CountdownTimerProps)
   const [mounted, setMounted] = useState(false);
 
   const recompute = useCallback((): { time: TimeLeft; isAfter: boolean } => {
+    if (targetMs !== undefined) {
+      const s = Math.max(0, Math.floor((targetMs - Date.now()) / 1000));
+      return {
+        time: {
+          days: Math.floor(s / 86400),
+          hours: Math.floor((s % 86400) / 3600),
+          minutes: Math.floor((s % 3600) / 60),
+          seconds: s % 60,
+        },
+        isAfter: false,
+      };
+    }
     const { secondsRemaining, isAfterCutoff } = getEasternShippingState();
     return {
       time: {
+        days: 0,
         hours: Math.floor(secondsRemaining / 3600),
         minutes: Math.floor((secondsRemaining % 3600) / 60),
         seconds: Math.floor(secondsRemaining % 60),
       },
       isAfter: isAfterCutoff,
     };
-  }, []);
+  }, [targetMs]);
 
   useEffect(() => {
     setMounted(true);
@@ -55,6 +72,7 @@ export function CountdownTimer({ label, labelAfterCutoff }: CountdownTimerProps)
 
   if (!mounted) {
     const placeholderUnits = [
+      ...(targetMs !== undefined ? [{ label: "Days" }] : []),
       { label: "Hours" },
       { label: "Minutes" },
       { label: "Seconds" },
@@ -84,7 +102,16 @@ export function CountdownTimer({ label, labelAfterCutoff }: CountdownTimerProps)
     );
   }
 
+  // Target mode: nothing left to count down once the moment arrives.
+  if (
+    targetMs !== undefined &&
+    timeLeft.days + timeLeft.hours + timeLeft.minutes + timeLeft.seconds === 0
+  ) {
+    return null;
+  }
+
   const timeUnits = [
+    ...(targetMs !== undefined ? [{ value: timeLeft.days, label: "Days" }] : []),
     { value: timeLeft.hours, label: "Hours" },
     { value: timeLeft.minutes, label: "Minutes" },
     { value: timeLeft.seconds, label: "Seconds" },

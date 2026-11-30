@@ -4,7 +4,7 @@ import { LogoMenu } from "@/app/components/sale/LogoMenu";
 import { CountdownTimer } from "@/app/components/CountdownTimer";
 import { PricingCard } from "@/app/components/PricingCard";
 import { RetaPreorderBadge } from "@/app/components/reta/RetaPreorderBadge";
-import { RETA_SHIP_DATE, isRetaPreorder } from "@/app/lib/retaPreorder";
+import { RETA_SHIPS_AT_MS, RETA_SHIP_DATE, isRetaPreorder } from "@/app/lib/retaPreorder";
 import { BenefitsGrid } from "@/app/components/BenefitsGrid";
 import { UrgencyBanner } from "@/app/components/UrgencyBanner";
 import { TrackedLink } from "@/app/components/TrackedLink";
@@ -35,6 +35,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const initialSale = await getSaleStatus();
+  const retaPreorder = isRetaPreorder();
   // DIY-vs-stack comparison: one POWER CUT™ stack vs the same vials as singles.
   const cmp = siteCopy.comparison.powercut;
   const cmpPriceCents = initialSale.live
@@ -232,11 +233,19 @@ export default async function Home() {
 
             {/* Secure Note */}
             <div className="mt-12 p-5 rounded-2xl bg-[var(--accent)]/10 border border-[var(--accent)]/20 max-w-2xl mx-auto text-center">
-              <ShippingNoteText
-                preCutoff={siteCopy.hero.secureNote}
-                postCutoff={siteCopy.hero.secureNoteAfterCutoff}
-                className="text-sm text-[var(--primary)]/80 leading-relaxed font-semibold"
-              />
+              {retaPreorder ? (
+                // Retatrutide restock: POWER CUT™ is on pre-order until Dec 7.
+                <p className="text-sm text-[var(--primary)]/80 leading-relaxed font-semibold">
+                  POWER CUT&trade; PRE-ORDER: Ships FREE on {RETA_SHIP_DATE}. Order now to
+                  lock in your kit for the first shipment out.
+                </p>
+              ) : (
+                <ShippingNoteText
+                  preCutoff={siteCopy.hero.secureNote}
+                  postCutoff={siteCopy.hero.secureNoteAfterCutoff}
+                  className="text-sm text-[var(--primary)]/80 leading-relaxed font-semibold"
+                />
+              )}
               <a
                 href={siteCopy.brand.primaryCtaHref}
                 className="btn-primary inline-flex h-14 items-center justify-center rounded-2xl px-8 text-lg font-semibold mt-5"
@@ -247,10 +256,17 @@ export default async function Home() {
 
             {/* Countdown Timer - swaps target + label at 3 PM ET, resets at midnight ET */}
             <div className="mt-8 text-center">
-              <CountdownTimer
-                label={siteCopy.hero.timerLabel}
-                labelAfterCutoff={siteCopy.hero.timerLabelAfterCutoff}
-              />
+              {retaPreorder ? (
+                <CountdownTimer
+                  label={`Time until your POWER CUT\u2122 ships (${RETA_SHIP_DATE}):`}
+                  targetMs={RETA_SHIPS_AT_MS}
+                />
+              ) : (
+                <CountdownTimer
+                  label={siteCopy.hero.timerLabel}
+                  labelAfterCutoff={siteCopy.hero.timerLabelAfterCutoff}
+                />
+              )}
             </div>
 
             {/* Research Disclaimer */}
