@@ -1,3 +1,4 @@
+import { LogoMenu } from "@/app/components/sale/LogoMenu";
 import type { Metadata } from "next";
 import { Container } from "@/app/components/Container";
 import { siteCopy } from "@/content/siteCopy";
@@ -23,14 +24,25 @@ export default function RecoveryLabReportsPage() {
     <div className="min-h-screen bg-[var(--muted)] text-[var(--primary)]">
       <header className="sticky top-0 z-50 border-b border-[var(--border)] glass">
         <Container className="flex h-16 items-center justify-between">
-          <div className="flex items-center gap-2 font-bold text-lg">
+          <LogoMenu
+            fallback={
+              <div className="flex items-center gap-2 font-bold text-lg">
+                <img
+                  src="/logo.png"
+                  alt="Peak State Labs Logo"
+                  className="h-7 w-7 rounded-lg"
+                />
+                <span className="hidden sm:inline">{siteCopy.brand.name}</span>
+              </div>
+            }
+          >
             <img
               src="/logo.png"
               alt="Peak State Labs Logo"
               className="h-7 w-7 rounded-lg"
             />
             <span className="hidden sm:inline">{siteCopy.brand.name}</span>
-          </div>
+          </LogoMenu>
           <a
             href="/getrecovery#buy"
             className="text-sm font-semibold text-[var(--primary)]/70 hover:text-[var(--primary)] transition-colors"

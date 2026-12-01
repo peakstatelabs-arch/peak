@@ -4,7 +4,7 @@
 
 import { SINGLES, type QuizProduct } from "@/app/quiz/quizConfig";
 import type { SinglesProductSlug } from "@/app/singles/cart/priceCatalog";
-import { pctOff, salePctForLines } from "./sale";
+import { ladderPctFor, pctOff, salePctForLines, type SalePhase } from "./sale";
 
 export type ProductSlug = SinglesProductSlug;
 
@@ -344,18 +344,26 @@ export function linesFor(items: ProductSlug[], sets: number, extra: ProductSlug[
   return [...items, ...extra].map((slug) => ({ slug, quantity: sets }));
 }
 
-export function priceLines(lines: Line[], saleLive = true) {
+/**
+ * `pricing`: true = the sale ladder, false = list price, or a phase (the sale
+ * ladder during the sale, the everyday 10/15/20% on the everyday site).
+ */
+export function priceLines(lines: Line[], pricing: boolean | SalePhase = true) {
   const full = lines.reduce((n, l) => n + product(l.slug).priceCents * l.quantity, 0);
-  const pct = saleLive
-    ? salePctForLines(lines.map((l) => ({ priceId: product(l.slug).priceId, quantity: l.quantity })))
-    : 0;
+  const vials = lines.reduce((n, l) => n + l.quantity, 0);
+  const pct =
+    typeof pricing === "string"
+      ? ladderPctFor(pricing, vials)
+      : pricing
+        ? salePctForLines(lines.map((l) => ({ priceId: product(l.slug).priceId, quantity: l.quantity })))
+        : 0;
   const price = pctOff(full, pct);
   return { full, price, saves: full - price, pct, vials: lines.reduce((n, l) => n + l.quantity, 0) };
 }
 
 /** Cheapest size of a stack, for "from $X" lines. */
-export function stackFromPrice(stack: StackDef) {
-  return priceLines(linesFor(stack.items, stack.sizes[0].sets));
+export function stackFromPrice(stack: StackDef, pricing: boolean | SalePhase = true) {
+  return priceLines(linesFor(stack.items, stack.sizes[0].sets), pricing);
 }
 
 // ── Quiz ────────────────────────────────────────────────────────────────────
@@ -410,11 +418,11 @@ export function resolveQuiz(goal: Goal, size: number | null, extra: AddonKey | n
 }
 
 /** Where a quiz result lands. */
-export function quizResultHref(r: QuizResult): string {
+export function quizResultHref(r: QuizResult, everyday = false): string {
   if (r.kind === "powercut") {
     const q = new URLSearchParams({ quiz: "1", tier: String(r.tier) });
     if (r.addon) q.set("addon", r.addon);
-    return `/powercutsale?${q.toString()}`;
+    return `${everyday ? "/getpowercut" : "/powercutsale"}?${q.toString()}`;
   }
   const q = new URLSearchParams({ quiz: "1" });
   if (r.sets) q.set("sets", String(r.sets));

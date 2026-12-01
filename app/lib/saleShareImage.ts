@@ -12,3 +12,29 @@ export function saleShareMeta(title: string, description?: string) {
     twitter: { card: "summary_large_image" as const, title, description, images: [SALE_SHARE_IMAGE.url] },
   };
 }
+
+type PageMeta = { title: string; description?: string };
+
+/**
+ * Page metadata that follows the site phase: the Cyber Monday titles and
+ * link-preview image during the sale, plain everyday titles after it.
+ * Use as `export const generateMetadata = phaseMetadata(sale, everyday)`.
+ */
+export function phaseMetadata(sale: PageMeta & { noindex?: boolean }, everyday: PageMeta) {
+  return async () => {
+    const { getSalePhase } = await import("./salePhaseServer");
+    if ((await getSalePhase()) === "new") {
+      return {
+        title: everyday.title,
+        description: everyday.description,
+        openGraph: { title: everyday.title, description: everyday.description, siteName: "Peak State Labs", type: "website" as const },
+      };
+    }
+    return {
+      title: sale.title,
+      description: sale.description,
+      ...(sale.noindex ? { robots: { index: false } } : {}),
+      ...saleShareMeta(sale.title, sale.description),
+    };
+  };
+}

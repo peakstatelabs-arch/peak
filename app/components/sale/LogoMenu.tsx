@@ -12,10 +12,13 @@ export function LogoMenu({
   children,
   href,
   className = "flex items-center gap-2 font-bold text-lg",
+  fallback,
 }: {
   children: ReactNode;
   href?: string;
   className?: string;
+  /** What the page showed before the menu existed (used when there's no menu). */
+  fallback?: ReactNode;
 }) {
   const sale = useSaleStatus();
   const [open, setOpen] = useState(false);
@@ -37,7 +40,9 @@ export function LogoMenu({
     };
   }, [open]);
 
-  if (!sale.live) {
+  const everyday = sale.phase === "new";
+  if (!sale.live && !everyday) {
+    if (fallback) return <>{fallback}</>;
     return href ? (
       <a href={href} className={className}>
         {children}
@@ -68,7 +73,7 @@ export function LogoMenu({
           role="menu"
           className="absolute left-0 top-full z-[60] mt-2 w-64 rounded-2xl border border-white/10 bg-[#0f1626] p-2 shadow-2xl"
         >
-          <a role="menuitem" href="/blackfriday?quiz=1" className={item}>
+          <a role="menuitem" href={everyday ? "/findmystack?quiz=1" : "/blackfriday?quiz=1"} className={item}>
             <span>
               <span className="block">Find My Stack</span>
               <span className="block text-xs font-medium text-white/60">2 quick questions, 20 seconds</span>
@@ -77,18 +82,31 @@ export function LogoMenu({
           </a>
           <a role="menuitem" href="/stacks" className={item}>
             <span>
-              <span className="block">Shop Sale Stacks</span>
-              <span className="block text-xs font-medium text-white/60">Up to 60% off</span>
+              <span className="block">{everyday ? "Shop Stacks" : "Shop Sale Stacks"}</span>
+              <span className="block text-xs font-medium text-white/60">
+                {everyday ? "SHRED, BUILD, POWER CUT™ & more" : "Up to 60% off"}
+              </span>
             </span>
             <span aria-hidden="true">→</span>
           </a>
           <a role="menuitem" href="/buildyourstack" className={item}>
             <span>
-              <span className="block">Shop Sale Singles</span>
-              <span className="block text-xs font-medium text-white/60">Up to 40% off any vial</span>
+              <span className="block">{everyday ? "Shop Single Vials" : "Shop Sale Singles"}</span>
+              <span className="block text-xs font-medium text-white/60">
+                {everyday ? "Mix any vials · save up to 20%" : "Up to 40% off any vial"}
+              </span>
             </span>
             <span aria-hidden="true">→</span>
           </a>
+          {everyday && (
+            <a role="menuitem" href="/getreta" className={item}>
+              <span>
+                <span className="block">Shop Retatrutide</span>
+                <span className="block text-xs font-medium text-white/60">The Engine · 20mg</span>
+              </span>
+              <span aria-hidden="true">→</span>
+            </a>
+          )}
         </div>
       )}
     </div>

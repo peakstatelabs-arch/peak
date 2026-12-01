@@ -1,3 +1,4 @@
+import { LogoMenu } from "@/app/components/sale/LogoMenu";
 import type { Metadata } from "next";
 import { Container } from "@/app/components/Container";
 import { Section } from "@/app/components/Section";
@@ -45,14 +46,25 @@ export default function ReviewsPage() {
       {/* Header */}
       <header className="sticky top-0 z-50 border-b border-[var(--border)] glass">
         <Container className="flex h-16 items-center justify-between">
-          <GatedShopLink className="flex items-center gap-2 text-lg font-bold">
+          <LogoMenu
+            fallback={
+              <GatedShopLink className="flex items-center gap-2 text-lg font-bold">
+                <img
+                  src="/logo.png"
+                  alt="Peak State Labs Logo"
+                  className="h-7 w-7 rounded-lg"
+                />
+                <span className="hidden sm:inline">{siteCopy.brand.name}</span>
+              </GatedShopLink>
+            }
+          >
             <img
               src="/logo.png"
               alt="Peak State Labs Logo"
               className="h-7 w-7 rounded-lg"
             />
             <span className="hidden sm:inline">{siteCopy.brand.name}</span>
-          </GatedShopLink>
+          </LogoMenu>
           <GatedShopLink className="text-sm font-semibold text-[var(--primary)]/70 transition-colors hover:text-[var(--primary)]">
             Explore POWER CUT™ &rarr;
           </GatedShopLink>

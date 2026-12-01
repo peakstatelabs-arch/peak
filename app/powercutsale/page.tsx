@@ -1,5 +1,4 @@
-import type { Metadata } from "next";
-import { saleShareMeta } from "@/app/lib/saleShareImage";
+import { phaseMetadata } from "@/app/lib/saleShareImage";
 import { CartProvider } from "@/app/singles/cart/CartContext";
 import { CartDrawer } from "@/app/singles/cart/CartDrawer";
 import { SaleHeader } from "@/app/components/sale/SaleHeader";
@@ -24,13 +23,10 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "POWER CUT™ — Cyber Monday Sale, Up To 61% Off | Peak State Labs",
-  description:
-    "Retatrutide, CJC-1295/Ipamorelin and BPC-157/TB-500 in one 10-week system, with 1-on-1 coaching. Cyber Monday pricing.",
-  robots: { index: false },
-  ...saleShareMeta("POWER CUT™ — Cyber Monday Sale, Up To 61% Off | Peak State Labs", "Retatrutide, CJC-1295/Ipamorelin and BPC-157/TB-500 in one 10-week system, with 1-on-1 coaching. Cyber Monday pricing."),
-};
+export const generateMetadata = phaseMetadata(
+  { title: "POWER CUT™ — Cyber Monday Sale, Up To 61% Off | Peak State Labs", description: "Retatrutide, CJC-1295/Ipamorelin and BPC-157/TB-500 in one 10-week system, with 1-on-1 coaching. Cyber Monday pricing.", noindex: true },
+  { title: "POWER CUT™ — The 10-Week Recomposition System | Peak State Labs", description: "Retatrutide, CJC-1295/Ipamorelin and BPC-157/TB-500 in one 10-week system, with 1-on-1 coaching." },
+);
 
 // The Black Friday POWER CUT™ page (quiz result for fat loss + muscle).
 // Payment stays on the POWER CUT Stripe links with the TRANSFORM codes.
@@ -102,12 +98,21 @@ export default async function PowerCutSalePage({
         </main>
         <div className="bf-dark">
           <ProductFooter
-          links={[
-            { href: "/blackfriday", label: "Sale homepage" },
-            { href: "/buildyourstack", label: "Build your own stack" },
-            { href: "/singles", label: "Singles catalog" },
-            { href: "/reviews", label: "Reviews" },
-          ]}
+          links={
+            initialSale.phase === "new"
+              ? [
+                  { href: "/findmystack?quiz=1", label: "Find my stack" },
+                  { href: "/stacks", label: "Shop stacks" },
+                  { href: "/buildyourstack", label: "Shop single vials" },
+                  { href: "/reviews", label: "Reviews" },
+                ]
+              : [
+                  { href: "/blackfriday", label: "Sale homepage" },
+                  { href: "/buildyourstack", label: "Build your own stack" },
+                  { href: "/singles", label: "Singles catalog" },
+                  { href: "/reviews", label: "Reviews" },
+                ]
+          }
         />
         </div>
         <CartDrawer />

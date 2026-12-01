@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import posthog from "posthog-js";
-import { SALE_NAME } from "@/app/lib/sale";
+import { SALE_NAME, POWERCUT_VALUE_CENTS } from "@/app/lib/sale";
+import { POWERCUT_REGULAR_CENTS } from "@/app/lib/powerCutPricing";
+import { rememberRegularSite } from "@/app/lib/regularSite";
 import { useSaleStatus, type SaleStatus } from "@/app/lib/useSaleStatus";
 import { SaleCountdown } from "@/app/components/SaleUrgency";
 import {
@@ -38,6 +40,11 @@ export function BlackFridayExperience({
 }) {
   const sale = useSaleStatus(initialSale);
   const saleName = SALE_NAME[sale.phase];
+  // The everyday site that follows the sale: same quiz, no sale copy.
+  const everyday = sale.phase === "new";
+  const pcBestPct = Math.round(
+    ((POWERCUT_VALUE_CENTS.triple - POWERCUT_REGULAR_CENTS.triple) / POWERCUT_VALUE_CENTS.triple) * 100,
+  );
   type Step = "intro" | "q1" | "q2" | "result";
   const [step, setStepState] = useState<Step>(startQuiz ? "q1" : "intro");
   // Each quiz step is a browser history entry, so the phone's back button
@@ -106,6 +113,8 @@ export function BlackFridayExperience({
       extra,
       result: r.kind === "powercut" ? "powercut" : r.slug,
     });
+    // Taking the quiz counts as a choice: next visit, "/" is the regular home page.
+    if (everyday) rememberRegularSite();
     // Members-only: visitors who skipped the sign-up create an account first.
     guard(() => {
       if (r.kind === "powercut") {
@@ -118,7 +127,7 @@ export function BlackFridayExperience({
       }
       setResult(r);
       setStep("result");
-      window.location.assign(quizResultHref(r));
+      window.location.assign(quizResultHref(r, everyday));
     });
   }
 
@@ -137,35 +146,55 @@ export function BlackFridayExperience({
       {step === "intro" && (
         <div className="relative">
           <div className="mx-auto max-w-5xl px-4 pt-12 pb-10 sm:pt-20 text-center">
-            <p className="inline-flex items-center gap-2 rounded-full bg-[var(--accent)] px-4 py-1.5 text-xs sm:text-sm font-extrabold uppercase tracking-[0.25em] text-[#0b0f1a]">
-              <span className="h-2 w-2 rounded-full bg-[#0b0f1a] animate-pulse-slow" />
-              {saleName} sale is live
-            </p>
-            <h1 className="mt-6 text-balance text-5xl sm:text-7xl lg:text-8xl font-black tracking-tight leading-[0.95]">
-              Up to 60% off
-              <span className="block text-[var(--accent)]">stacks.</span>
-            </h1>
-            <p className="mx-auto mt-6 max-w-2xl text-lg sm:text-xl text-white/75">
-              The biggest sale we&rsquo;ve ever run. Answer two quick
-              questions and we&rsquo;ll build the exact stack for your goal —
-              at up to 60% off.
-            </p>
-            <div className="mx-auto mt-6 inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm sm:text-base font-semibold text-white/80">
-              <span className="h-2 w-2 rounded-full bg-red-500 animate-ping" />
-              {saleName} pricing ends in{" "}
-              <SaleCountdown className="text-white" />
-            </div>
+            {everyday ? (
+              <>
+                <p className="inline-flex items-center gap-2 rounded-full bg-[var(--accent)] px-4 py-1.5 text-xs sm:text-sm font-extrabold uppercase tracking-[0.25em] text-[#0b0f1a]">
+                  <span className="h-2 w-2 rounded-full bg-[#0b0f1a] animate-pulse-slow" />
+                  Find your stack
+                </p>
+                <h1 className="mt-6 text-balance text-5xl sm:text-7xl lg:text-8xl font-black tracking-tight leading-[0.95]">
+                  The right stack
+                  <span className="block text-[var(--accent)]">for your goal.</span>
+                </h1>
+                <p className="mx-auto mt-6 max-w-2xl text-lg sm:text-xl text-white/75">
+                  Answer two quick questions and we&rsquo;ll build the exact
+                  stack for your goal — lab-tested, with 1-on-1 coaching
+                  included.
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="inline-flex items-center gap-2 rounded-full bg-[var(--accent)] px-4 py-1.5 text-xs sm:text-sm font-extrabold uppercase tracking-[0.25em] text-[#0b0f1a]">
+                  <span className="h-2 w-2 rounded-full bg-[#0b0f1a] animate-pulse-slow" />
+                  {saleName} sale is live
+                </p>
+                <h1 className="mt-6 text-balance text-5xl sm:text-7xl lg:text-8xl font-black tracking-tight leading-[0.95]">
+                  Up to 60% off
+                  <span className="block text-[var(--accent)]">stacks.</span>
+                </h1>
+                <p className="mx-auto mt-6 max-w-2xl text-lg sm:text-xl text-white/75">
+                  The biggest sale we&rsquo;ve ever run. Answer two quick
+                  questions and we&rsquo;ll build the exact stack for your goal —
+                  at up to 60% off.
+                </p>
+                <div className="mx-auto mt-6 inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm sm:text-base font-semibold text-white/80">
+                  <span className="h-2 w-2 rounded-full bg-red-500 animate-ping" />
+                  {saleName} pricing ends in{" "}
+                  <SaleCountdown className="text-white" />
+                </div>
+              </>
+            )}
 
             <div className="mx-auto mt-10 flex max-w-md flex-col gap-3">
               <button
                 type="button"
                 onClick={start}
-                className="h-16 whitespace-nowrap rounded-2xl bg-[var(--accent)] px-3 sm:px-8 text-[clamp(13px,4.1vw,16px)] sm:text-xl font-black uppercase tracking-normal sm:tracking-wide text-[#0b0f1a] shadow-2xl ring-4 ring-[var(--accent)]/30 transition-transform hover:scale-[1.02]"
+                className={`h-16 whitespace-nowrap rounded-2xl bg-[var(--accent)] px-3 sm:px-8 text-[clamp(13px,4.1vw,16px)] sm:text-xl font-black tracking-normal sm:tracking-wide text-[#0b0f1a] shadow-2xl ring-4 ring-[var(--accent)]/30 transition-transform hover:scale-[1.02] ${everyday ? "text-[clamp(15px,4.6vw,18px)]" : "uppercase"}`}
               >
-                Unlock my {saleName} stack →
+                {everyday ? "Build My Stack in 20 Seconds →" : `Unlock my ${saleName} stack →`}
               </button>
               <p className="-mt-1 text-center text-sm font-semibold text-white/70">
-                2 quick questions · up to 60% off
+                {everyday ? "2 quick questions · 20 seconds" : "2 quick questions · up to 60% off"}
               </p>
               {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- full page load so middleware serves the sale page */}
               <a
@@ -190,13 +219,20 @@ export function BlackFridayExperience({
             <p className="text-center text-xs font-extrabold uppercase tracking-[0.2em] text-white/60">
               How the savings stack up
             </p>
-            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
-              {[
-                { v: "1 vial", p: "20%" },
-                { v: "2 vials", p: "30%" },
-                { v: "3 vials", p: "35%" },
-                { v: "4+ vials", p: "40%" },
-              ].map((t) => (
+            <div className={`mt-4 grid gap-2.5 sm:gap-3 ${everyday ? "grid-cols-3" : "grid-cols-2 sm:grid-cols-4"}`}>
+              {(everyday
+                ? [
+                    { v: "2 vials", p: "10%" },
+                    { v: "3 vials", p: "15%" },
+                    { v: "4+ vials", p: "20%" },
+                  ]
+                : [
+                    { v: "1 vial", p: "20%" },
+                    { v: "2 vials", p: "30%" },
+                    { v: "3 vials", p: "35%" },
+                    { v: "4+ vials", p: "40%" },
+                  ]
+              ).map((t) => (
                 <div
                   key={t.v}
                   className="rounded-2xl border border-white/10 bg-white/5 px-3 py-4 text-center"
@@ -208,15 +244,26 @@ export function BlackFridayExperience({
                 </div>
               ))}
               <a
-                href="/powercutsale?tier=1"
-                className="col-span-2 rounded-2xl bg-[var(--accent)] px-3 py-4 text-center text-[#0b0f1a] transition-transform hover:scale-[1.02] sm:col-span-4"
+                href={everyday ? "/getpowercut?tier=1" : "/powercutsale?tier=1"}
+                className={`rounded-2xl bg-[var(--accent)] px-3 py-4 text-center text-[#0b0f1a] transition-transform hover:scale-[1.02] ${everyday ? "col-span-3" : "col-span-2 sm:col-span-4"}`}
               >
                 <p className="text-xs font-extrabold uppercase tracking-wider">POWER CUT&trade;</p>
                 <p className="mt-1 text-3xl font-black">
-                  <span className="text-base font-extrabold">Up to </span>60%{" "}
-                  <span className="text-base font-extrabold">off</span>
+                  {everyday ? (
+                    <>
+                      <span className="text-base font-extrabold">Save up to </span>
+                      {pcBestPct}%
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-base font-extrabold">Up to </span>60%{" "}
+                      <span className="text-base font-extrabold">off</span>
+                    </>
+                  )}
                 </p>
-                <p className="text-[11px] font-bold">See the deal →</p>
+                <p className="text-[11px] font-bold">
+                  {everyday ? "vs. buying the vials separately →" : "See the deal →"}
+                </p>
               </a>
             </div>
             <p className="mt-4 text-center text-sm text-white/60">

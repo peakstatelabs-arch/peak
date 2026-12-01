@@ -42,7 +42,10 @@ export default async function RootLayout({
   // During the sale every page uses the dark sale theme (not the separate
   // Structured Peptides site served from its own domain).
   const host = (await headers()).get("host") ?? "";
-  const dark = (await getSaleStatus()).live && !host.includes("structuredpeptides");
+  // The everyday site that follows the sale keeps the dark theme too.
+  const status = await getSaleStatus();
+  const dark =
+    (status.live || status.phase === "new") && !host.includes("structuredpeptides");
   return (
     <html lang="en" className="scroll-smooth">
       <head>

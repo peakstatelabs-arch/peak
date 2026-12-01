@@ -15,6 +15,7 @@ import {
   SALE_ENDS_AT_MS,
   SALE_NAME,
   isSaleLive,
+  isEverydaySite,
   resolveSalePhase,
   salePctForLines,
 } from "@/app/lib/sale";
@@ -149,6 +150,8 @@ export async function POST(req: NextRequest) {
     process.env.SALE_PREVIEW_SECRET,
   );
   const saleLive = isSaleLive(phase);
+  // Everyday site: the bulk tiers count total vials of any mix.
+  const everyday = isEverydaySite(phase);
 
   // POWER CUT™ add-ons: the buyer's paid POWER CUT checkout (on the Power Cut
   // Stripe account) unlocks the top sale tier for the add-on vials.
@@ -156,7 +159,7 @@ export async function POST(req: NextRequest) {
   let prefillEmail: string | undefined;
   const pcSession =
     typeof body.powerCutSessionId === "string" ? body.powerCutSessionId : "";
-  if (saleLive && pcSession) {
+  if ((saleLive || everyday) && pcSession) {
     const contact = await fetchCheckoutContact(pcSession, "powercut");
     if (contact) {
       powerCutAddon = true;
@@ -178,6 +181,15 @@ export async function POST(req: NextRequest) {
     automatic_tax: { enabled: false },
     ...(prefillEmail ? { customer_email: prefillEmail } : {}),
   };
+
+  // Quantity that picks the bulk tier: total vials on the everyday site (a
+  // POWER CUT add-on always gets the top tier), else the most of one product.
+  const bulkQtyFor = (ls: { quantity: number }[]) =>
+    everyday
+      ? powerCutAddon
+        ? 99
+        : ls.reduce((n, l) => n + l.quantity, 0)
+      : maxSameProductQty(ls);
 
   let sessionParams: Stripe.Checkout.SessionCreateParams;
   const hasStacks = cartLines.some((l) => isStackPriceId(l.priceId));
@@ -230,7 +242,7 @@ export async function POST(req: NextRequest) {
     // customer promo codes, and the bulk tier comes from the other vials
     // only, as a one-off coupon scoped to those products.
     sessionParams = { ...baseParams };
-    const tier = bulkTierForQty(maxSameProductQty(discountable));
+    const tier = bulkTierForQty(bulkQtyFor(discountable));
     if (tier && discountable.length > 0) {
       try {
         const products = await Promise.all(
@@ -258,7 +270,7 @@ export async function POST(req: NextRequest) {
     // coupon on the whole cart. Stripe forbids combining `discounts` with a
     // customer-entered promo code, so the promo-code box is only offered when
     // no bulk tier applies.
-    const bulkTier = bulkTierForQty(maxSameProductQty(cartLines));
+    const bulkTier = bulkTierForQty(bulkQtyFor(cartLines));
     let bulkDiscount: Stripe.Checkout.SessionCreateParams.Discount | null = null;
     if (bulkTier) {
       const id = resolveCouponId(bulkTier);

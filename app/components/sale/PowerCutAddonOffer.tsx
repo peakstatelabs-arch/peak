@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { formatUsd } from "@/app/lib/money";
-import { POWERCUT_ADDON_PCT, SALE_NAME, pctOff } from "@/app/lib/sale";
+import { POWERCUT_ADDON_PCT, POWERCUT_ADDON_PCT_EVERYDAY, SALE_NAME, pctOff } from "@/app/lib/sale";
 import { useSaleStatus, type SaleStatus } from "@/app/lib/useSaleStatus";
 import {
   ADDONS,
@@ -55,11 +55,14 @@ export function PowerCutAddonOffer({
     setQty(Object.fromEntries(quiz.map((q) => [q.slug, 1])));
   }, []);
 
-  if (!sale.live) return null;
+  // Everyday site: the offer stays, at the top everyday tier (20%).
+  const everyday = sale.phase === "new";
+  if (!sale.live && !everyday) return null;
+  const addonPct = everyday ? POWERCUT_ADDON_PCT_EVERYDAY : POWERCUT_ADDON_PCT;
 
   const chosen = picks.filter((p) => (qty[p.slug] ?? 0) > 0);
   const full = chosen.reduce((n, p) => n + product(p.slug).priceCents * (qty[p.slug] ?? 0), 0);
-  const price = pctOff(full, POWERCUT_ADDON_PCT);
+  const price = pctOff(full, addonPct);
 
   async function checkout() {
     setError(null);
@@ -98,10 +101,10 @@ export function PowerCutAddonOffer({
     <section className="bg-[#0b0f1a] px-4 py-12 text-white">
       <div className="mx-auto max-w-2xl">
         <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[var(--accent)]">
-          {SALE_NAME[sale.phase]} · POWER CUT&trade; members only
+          {everyday ? "POWER CUT\u2122 members only" : `${SALE_NAME[sale.phase]} · POWER CUT\u2122 members only`}
         </p>
         <h2 className="mt-2 text-3xl sm:text-4xl font-black tracking-tight">
-          Complete your stack at {POWERCUT_ADDON_PCT}% off
+          Complete your stack at {addonPct}% off
         </h2>
         <p className="mt-2 text-white/70">
           Your POWER CUT&trade; already unlocked our top discount. Add any of
@@ -130,7 +133,7 @@ export function PowerCutAddonOffer({
                   </p>
                   <p className="text-sm tabular-nums">
                     <span className="mr-1.5 text-white/40 line-through">{prod.price}</span>
-                    <span className="font-bold">{formatUsd(pctOff(prod.priceCents, POWERCUT_ADDON_PCT))}</span>
+                    <span className="font-bold">{formatUsd(pctOff(prod.priceCents, addonPct))}</span>
                   </p>
                 </div>
                 <div className="inline-flex items-center rounded-xl border border-white/20">

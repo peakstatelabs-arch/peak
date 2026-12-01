@@ -1,5 +1,6 @@
 "use client";
 
+import { LogoMenu } from "@/app/components/sale/LogoMenu";
 import Link from "next/link";
 import posthog from "posthog-js";
 import { HeroJourney, PHASE_COLORS, PhaseHeader, PhaseSelector, StickyTracker, scrollToId, usePosition } from "./Journey";
@@ -79,10 +80,17 @@ function Header() {
   return (
     <header className="sticky top-0 z-50 border-b border-[var(--border)] glass">
       <Wrap className="flex h-16 items-center justify-between">
-        <Link href="/" className="flex items-center gap-2 text-lg font-bold">
+        <LogoMenu
+          fallback={
+            <Link href="/" className="flex items-center gap-2 text-lg font-bold">
+              <img src="/logo.png" alt="Peak State Labs Logo" className="h-7 w-7 rounded-lg" />
+              <span className="hidden sm:inline">Peak State Labs</span>
+            </Link>
+          }
+        >
           <img src="/logo.png" alt="Peak State Labs Logo" className="h-7 w-7 rounded-lg" />
           <span className="hidden sm:inline">Peak State Labs</span>
-        </Link>
+        </LogoMenu>
         <a
           href={SHOP_URL}
           onClick={() => shopClick("header")}

@@ -31,7 +31,9 @@ export function DisclaimerModal() {
   const pathname = usePathname();
   const suppressed = SUPPRESSED_PATHS.includes(pathname ?? "");
 
-  const dark = useSaleStatus().live;
+  const saleStatus = useSaleStatus();
+  // Dark theme during the sale and on the everyday site that follows it.
+  const dark = saleStatus.live || saleStatus.phase === "new";
   const show = useCallback(() => {
     if (acknowledged()) return;
     setVisible(true);

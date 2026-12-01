@@ -108,9 +108,10 @@ async function checkout(items: Item[], nowIso: string, opts: { cookie?: string; 
   return { params, coupon, total };
 }
 
-function drawerTotal(items: Item[], nowIso: string) {
+function drawerTotal(items: Item[], nowIso: string, phase?: string) {
   const lines = items.map(([priceId, quantity]) => ({ priceId, quantity, unitPriceCents: LIST[priceId] }));
-  return sale.priceCart(lines, sale.isSaleLive(sale.salePhaseAt(T(nowIso)))).totalCents;
+  const ph = (phase ?? sale.salePhaseAt(T(nowIso))) as any;
+  return sale.priceCart(lines, sale.isSaleLive(ph), false, sale.isEverydaySite(ph)).totalCents;
 }
 
 let passed = 0;
@@ -243,6 +244,33 @@ await t("preview cookie turns the sale on at checkout before Nov 20", async () =
   assert.equal(r.coupon.percent_off, 30);
   r = await checkout([[R, 2]], BEFORE, { cookie: "ps_sale_preview=bf.guess" });
   assert.deepEqual(r.params.discounts, [{ coupon: "BULK10" }]);
+});
+
+await t("everyday site (preview mode=new): any-mix 10/15/20 via BULK coupons, member code on 1 vial", async () => {
+  const cookie = "ps_sale_preview=new.letmein";
+  const go = async (items: Item[], expected: number) => {
+    const r = await checkout(items, AFTER, { cookie });
+    assert.ok(Math.abs(r.total - expected) <= items.length, `stripe ${r.total} vs ${expected}`);
+    assert.equal(drawerTotal(items, AFTER, "new"), expected, "drawer");
+    assert.equal(r.params.expires_at, undefined);
+    return r;
+  };
+  let r = await go([[R, 1]], 21500);
+  assert.equal(r.params.allow_promotion_codes, true);
+  r = await go([[R, 1], [CJC, 1]], 28800); // 2 different vials → 10%
+  assert.deepEqual(r.params.discounts, [{ coupon: "BULK10" }]);
+  r = await go([[R, 1], [CJC, 1], [GHK, 1]], Math.round((21500 + 10500 + LIST[GHK]) * 0.85));
+  assert.deepEqual(r.params.discounts, [{ coupon: "BULK15" }]);
+  r = await go([[R, 2], [CJC, 2]], 51200); // 4+ → 20%
+  assert.deepEqual(r.params.discounts, [{ coupon: "BULK20" }]);
+  // POWER CUT add-on → top everyday tier (20%)
+  r = await checkout([[GHK, 1]], AFTER, { cookie, pc: "cs_paid_123" });
+  assert.deepEqual(r.params.discounts, [{ coupon: "BULK20" }]);
+  assert.equal(r.params.customer_email, "buyer@example.com");
+  // Without the cookie the live site is unchanged (same-product rule).
+  r = await checkout([[R, 1], [CJC, 1]], AFTER);
+  assert.equal(r.params.allow_promotion_codes, true);
+  assert.equal(sale.salePhaseAt(T(AFTER)), sale.SITE_V2_LIVE ? "new" : "over");
 });
 
 // ── Display prices ──────────────────────────────────────────────────────────

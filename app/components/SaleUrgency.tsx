@@ -147,6 +147,8 @@ const OWN_BAR_PREFIXES = [
   "/buildyourstack",
   "/powercutsale",
   "/stacks",
+  "/findmystack",
+  "/getpowercut",
   "/sale-over",
   "/creator",
 ];

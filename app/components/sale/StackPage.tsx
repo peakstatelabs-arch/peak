@@ -59,6 +59,10 @@ export async function StackPage({
   const addonParam = one(sp.addon);
   const initialSale = await getSaleStatus();
   const saleName = SALE_NAME[initialSale.phase];
+  // The everyday site that follows the sale: regular prices, the everyday
+  // 10/15/20% stack discount, no sale copy.
+  const everyday = initialSale.phase === "new";
+  const pricing = everyday ? initialSale.phase : true;
 
   // Header photo: the size the quiz recommended; otherwise one of each (1×).
   const heroSets =
@@ -67,10 +71,25 @@ export async function StackPage({
       : (stack.defaultHeroSets ?? 1);
   const heroImage =
     heroSets === 1 ? stack.heroBySets?.[1] ?? stack.hero : stack.heroBySets?.[heroSets] ?? stack.hero;
-  const best = priceLines(linesFor(stack.items, stack.sizes[stack.sizes.length - 1].sets));
-  const from = priceLines(linesFor(stack.items, stack.sizes[0].sets));
+  const best = priceLines(linesFor(stack.items, stack.sizes[stack.sizes.length - 1].sets), pricing);
+  const from = priceLines(linesFor(stack.items, stack.sizes[0].sets), pricing);
 
-  const faqs = [
+  const everydayFaqs = [
+    {
+      q: `What's in the ${stack.name} stack?`,
+      a: `A 1× stack is one vial each of ${stack.items.map((i) => SHORT_NAME[i]).join(", ")}. A 2× stack is two of each${stack.sizes.length > 2 ? ", and a 3× stack is three of each" : ""}.`,
+    },
+    {
+      q: "How do stack savings work?",
+      a: "Every vial in your cart counts, across any mix of products and stacks: 2 vials are 10% off, 3 vials 15% and 4 or more 20%. It's applied automatically at checkout.",
+    },
+    {
+      q: "Is coaching included?",
+      a: "Yes. Every order includes 1-on-1 coaching and custom dosing guidance.",
+    },
+  ];
+
+  const faqs = everyday ? everydayFaqs : [
     {
       q: `What's in the ${stack.name} stack?`,
       a: `A 1× stack is one vial each of ${stack.items.map((i) => SHORT_NAME[i]).join(", ")}. A 2× stack is two of each${stack.sizes.length > 2 ? ", and a 3× stack is three of each" : ""}.`,
@@ -110,7 +129,7 @@ export async function StackPage({
                 <div>
                   <div className="flex flex-wrap items-center gap-3">
                     <span className="inline-flex items-center gap-2 rounded-full bg-[var(--accent)] px-4 py-1.5 text-xs font-extrabold uppercase tracking-[0.2em] text-[#0b0f1a]">
-                      {saleName} sale
+                      {everyday ? "Stack & save" : `${saleName} sale`}
                     </span>
                     <span className="text-xs font-bold uppercase tracking-[0.2em] text-white/60">
                       The {stack.name} stack
@@ -130,20 +149,24 @@ export async function StackPage({
                         {formatUsd(from.full)}
                       </span>
                     )}
-                    <span className="rounded-full bg-emerald-400/20 px-2.5 py-0.5 text-xs font-extrabold text-emerald-300">
-                      Save up to {best.pct}%
-                    </span>
+                    {best.pct > 0 && (
+                      <span className="rounded-full bg-emerald-400/20 px-2.5 py-0.5 text-xs font-extrabold text-emerald-300">
+                        Save up to {best.pct}%
+                      </span>
+                    )}
                   </div>
                   <div className="mt-6 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
                     <a
                       href="#buy"
                       className="inline-flex h-14 items-center justify-center whitespace-nowrap rounded-2xl bg-[var(--accent)] px-5 sm:px-8 text-[15px] sm:text-lg font-extrabold text-[#0b0f1a] shadow-xl hover:opacity-90"
                     >
-                      Claim my {stack.name} stack →
+                      {everyday ? `Get my ${stack.name} stack →` : `Claim my ${stack.name} stack →`}
                     </a>
-                    <span className="text-sm font-semibold text-white/70">
-                      Ends in <SaleCountdown className="text-white" />
-                    </span>
+                    {!everyday && (
+                      <span className="text-sm font-semibold text-white/70">
+                        Ends in <SaleCountdown className="text-white" />
+                      </span>
+                    )}
                   </div>
                 </div>
                 <div className="relative mx-auto w-full max-w-[320px] sm:max-w-md">
@@ -256,19 +279,32 @@ export async function StackPage({
           <FaqSection faqs={faqs} />
 
           <FinalCta
-            title={`${saleName} Pricing Won't Come Back`}
-            body={`Lock in ${stack.name} at up to ${best.pct}% off before the sale ends. Lab-tested vials, a real coach in your corner, and a guarantee behind every order.`}
+            title={everyday ? `Start Your ${stack.name} Stack Today` : `${saleName} Pricing Won't Come Back`}
+            body={
+              everyday
+                ? `Save up to ${best.pct}% when you stack. Lab-tested vials, a real coach in your corner, and a guarantee behind every order.`
+                : `Lock in ${stack.name} at up to ${best.pct}% off before the sale ends. Lab-tested vials, a real coach in your corner, and a guarantee behind every order.`
+            }
             ctaLabel={`Get ${stack.name}`}
           />
         </main>
 
         <ProductFooter
-          links={[
-            { href: "/blackfriday", label: `${saleName} sale` },
-            { href: "/buildyourstack", label: "Build your own stack" },
-            { href: "/singles", label: "Singles catalog" },
-            { href: "/reviews", label: "Reviews" },
-          ]}
+          links={
+            everyday
+              ? [
+                  { href: "/findmystack?quiz=1", label: "Find my stack" },
+                  { href: "/stacks", label: "Shop stacks" },
+                  { href: "/buildyourstack", label: "Shop single vials" },
+                  { href: "/reviews", label: "Reviews" },
+                ]
+              : [
+                  { href: "/blackfriday", label: `${saleName} sale` },
+                  { href: "/buildyourstack", label: "Build your own stack" },
+                  { href: "/singles", label: "Singles catalog" },
+                  { href: "/reviews", label: "Reviews" },
+                ]
+          }
         />
 
         <CartDrawer />

@@ -603,3 +603,8 @@ details[open] summary .faq-icon {
   background-color: rgba(251, 191, 36, 0.12);
   color: #fcd34d;
 }
+
+/* "Members save 10%" strip on the dark theme. */
+.bf-dark .member-strip {
+  background-color: #0f2a33;
+}

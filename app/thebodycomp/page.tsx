@@ -1,3 +1,4 @@
+import { LogoMenu } from "@/app/components/sale/LogoMenu";
 import type { Metadata } from "next";
 import { Container } from "@/app/components/Container";
 import { Section } from "@/app/components/Section";
@@ -35,14 +36,25 @@ export default function BlueprintPage() {
       {/* Header */}
       <header className="sticky top-0 z-50 border-b border-[var(--border)] glass">
         <Container className="flex h-16 items-center justify-between">
-          <a href="/" className="flex items-center gap-2 font-bold text-lg">
+          <LogoMenu
+            fallback={
+              <a href="/" className="flex items-center gap-2 font-bold text-lg">
+                <img
+                  src="/logo.png"
+                  alt="Peak State Labs Logo"
+                  className="h-7 w-7 rounded-lg"
+                />
+                <span className="hidden sm:inline">{siteCopy.brand.name}</span>
+              </a>
+            }
+          >
             <img
               src="/logo.png"
               alt="Peak State Labs Logo"
               className="h-7 w-7 rounded-lg"
             />
             <span className="hidden sm:inline">{siteCopy.brand.name}</span>
-          </a>
+          </LogoMenu>
           <a
             href="https://cal.com/peakstatelabs/the-body-composition-blueprint-strategy-call"
             target="_blank"

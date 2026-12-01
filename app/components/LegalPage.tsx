@@ -1,3 +1,4 @@
+import { LogoMenu } from "@/app/components/sale/LogoMenu";
 import Link from "next/link";
 import { Container } from "@/app/components/Container";
 import { Section } from "@/app/components/Section";
@@ -61,14 +62,25 @@ export function LegalPage({
       {/* Header */}
       <header className="sticky top-0 z-50 border-b border-[var(--border)] glass">
         <Container className="flex h-16 items-center justify-between">
-          <Link href="/" className="flex items-center gap-2 font-bold text-lg">
+          <LogoMenu
+            fallback={
+              <Link href="/" className="flex items-center gap-2 font-bold text-lg">
+                <img
+                  src="/logo.png"
+                  alt="Peak State Labs Logo"
+                  className="h-7 w-7 rounded-lg"
+                />
+                <span className="hidden sm:inline">{siteCopy.brand.name}</span>
+              </Link>
+            }
+          >
             <img
               src="/logo.png"
               alt="Peak State Labs Logo"
               className="h-7 w-7 rounded-lg"
             />
             <span className="hidden sm:inline">{siteCopy.brand.name}</span>
-          </Link>
+          </LogoMenu>
           <Link
             href="/"
             className="text-sm font-medium text-[var(--primary)]/70 hover:text-[var(--primary)] transition-colors"

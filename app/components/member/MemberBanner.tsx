@@ -77,7 +77,7 @@ function MemberBannerInner({
       {visible && (
         <div
           ref={stripRef}
-          className="animate-fade-in border-t border-[var(--accent)]/30 bg-[#ebfafb] text-[var(--primary)]"
+          className="member-strip animate-fade-in border-t border-[var(--accent)]/30 bg-[#ebfafb] text-[var(--primary)]"
         >
           <div className="mx-auto flex max-w-6xl items-center gap-2 px-3 sm:px-4">
             {/* Balances the ✕ on the right so the message sits truly centered */}

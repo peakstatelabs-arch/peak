@@ -3,6 +3,7 @@ import {
   PREVIEW_COOKIE,
   PREVIEW_MODES,
   REGULAR_SITE_COOKIE,
+  isEverydaySite,
   isSaleLive,
   previewCookieValue,
   resolveSalePhase,
@@ -120,6 +121,57 @@ export function middleware(request: NextRequest) {
   );
   const saleLive = isSaleLive(phase);
   const isSaleSite = !STRUCTURED_PEPTIDES_HOSTS.has(host);
+  // The everyday site that follows the sale (preview mode=new until launch).
+  const everyday = isEverydaySite(phase);
+
+  if (isSaleSite && everyday) {
+    const to = (path: string, keepQuery = true) =>
+      NextResponse.redirect(new URL(`${path}${keepQuery ? search : ""}`, request.url));
+    // New addresses for the sale-named pages; old links keep working.
+    if (pathname === "/blackfriday") return to("/findmystack");
+    if (pathname === "/powercutsale") return to("/getpowercut");
+    if (pathname === "/sale-over") return to("/", false);
+    if (pathname === "/quiz" || pathname === "/welcome") return to("/findmystack?quiz=1", false);
+    if (pathname === "/singles") return to("/buildyourstack");
+    if (pathname === "/getrecovery") return to("/radiance");
+    if (pathname === "/findmystack" || pathname === "/getpowercut") {
+      const url = request.nextUrl.clone();
+      url.pathname = pathname === "/findmystack" ? "/blackfriday" : "/powercutsale";
+      return NextResponse.rewrite(url);
+    }
+    if (pathname === "/") {
+      // "Continue to the regular site" (or taking the quiz / buying, which
+      // set the same cookie in the browser) → straight to the regular home
+      // page for 30 days.
+      if (request.nextUrl.searchParams.get("regular") === "1") {
+        const clean = request.nextUrl.clone();
+        clean.searchParams.delete("regular");
+        const res = NextResponse.redirect(clean);
+        res.cookies.set(REGULAR_SITE_COOKIE, "1", {
+          path: "/",
+          sameSite: "lax",
+          maxAge: 60 * 60 * 24 * 30,
+        });
+        return res;
+      }
+      const wantsRegular =
+        request.cookies.get(REGULAR_SITE_COOKIE)?.value === "1" ||
+        request.nextUrl.searchParams.get("pc") === "1";
+      if (!wantsRegular) {
+        const url = request.nextUrl.clone();
+        url.pathname = "/blackfriday";
+        return NextResponse.rewrite(url);
+      }
+    }
+    return NextResponse.next();
+  }
+
+  // Everyday-site addresses before it launches.
+  if (isSaleSite && (pathname === "/findmystack" || pathname === "/getpowercut")) {
+    return NextResponse.redirect(
+      new URL(saleLive ? (pathname === "/findmystack" ? "/blackfriday?quiz=1" : "/powercutsale?tier=1") : "/", request.url),
+    );
+  }
 
   if (isSaleSite && SALE_ONLY_PATHS.has(pathname)) {
     if (phase === "pre") return NextResponse.redirect(new URL("/", request.url));

@@ -1,5 +1,6 @@
 "use client";
 
+import { LogoMenu } from "@/app/components/sale/LogoMenu";
 import {
   useCallback,
   useEffect,
@@ -752,7 +753,20 @@ function GuideHeader() {
     <header className="glass sticky top-0 z-50 border-b border-[var(--border)]">
       <Container className="!max-w-6xl">
         <div className="flex h-16 items-center justify-between">
-          <a href="/" className="flex items-center gap-2 text-lg font-bold">
+          <LogoMenu
+            fallback={
+              <a href="/" className="flex items-center gap-2 text-lg font-bold">
+                <img
+                  src="/logo.png"
+                  alt="Peak State Labs"
+                  className="h-7 w-7 rounded-lg"
+                  width={28}
+                  height={28}
+                />
+                <span className="hidden sm:inline">Peak State Labs</span>
+              </a>
+            }
+          >
             <img
               src="/logo.png"
               alt="Peak State Labs"
@@ -761,7 +775,7 @@ function GuideHeader() {
               height={28}
             />
             <span className="hidden sm:inline">Peak State Labs</span>
-          </a>
+          </LogoMenu>
           <span className="rounded-full border border-[var(--border)] bg-[var(--muted)]/70 px-3 py-1.5 text-xs font-semibold text-[var(--primary)]/70">
             Transition Guide
           </span>

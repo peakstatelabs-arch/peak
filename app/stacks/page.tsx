@@ -1,5 +1,4 @@
-import type { Metadata } from "next";
-import { saleShareMeta } from "@/app/lib/saleShareImage";
+import { phaseMetadata } from "@/app/lib/saleShareImage";
 import { CartProvider } from "@/app/singles/cart/CartContext";
 import { CartDrawer } from "@/app/singles/cart/CartDrawer";
 import { SaleHeader } from "@/app/components/sale/SaleHeader";
@@ -9,11 +8,10 @@ import { siteCopy } from "@/content/siteCopy";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Cyber Monday Stacks — Up To 60% Off | Peak State Labs",
-  robots: { index: false },
-  ...saleShareMeta("Cyber Monday Stacks — Up To 60% Off | Peak State Labs", undefined),
-};
+export const generateMetadata = phaseMetadata(
+  { title: "Cyber Monday Stacks — Up To 60% Off | Peak State Labs", noindex: true },
+  { title: "Shop Stacks | Peak State Labs", description: "Every Peak State Labs stack: SHRED, BUILD, RADIANCE, LIMITLESS, FOREVER STRONG, LIMITLESS+ and POWER CUT™." },
+);
 
 // Every sale stack on one page (the logo menu's "Shop Sale Stacks").
 export default async function StacksPage() {

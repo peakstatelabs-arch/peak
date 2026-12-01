@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useCart } from "@/app/singles/cart/CartContext";
 import { CrossSellStrip } from "@/app/singles/cart/CrossSellStrip";
 import { formatUsd } from "@/app/lib/money";
-import { nextSaleStep, nextStepAction, pctOff, SALE_NAME } from "@/app/lib/sale";
+import { everydayNextStep, nextSaleStep, nextStepAction, pctOff, SALE_NAME } from "@/app/lib/sale";
 import { useSaleStatus, type SaleStatus } from "@/app/lib/useSaleStatus";
 import { trackAddToCartInPostHog } from "@/app/lib/trackAddToCart";
 import { RetaPreorderBadge } from "@/app/components/reta/RetaPreorderBadge";
@@ -39,6 +39,9 @@ export function StackBuyBox({
 }) {
   const stack = STACKS[slug];
   const sale = useSaleStatus(initialSale);
+  // Everyday site: regular prices with the everyday 10/15/20% stack discount.
+  const everyday = sale.phase === "new";
+  const pricing = everyday ? sale.phase : sale.live;
   const { addItem, openCart } = useCart();
   const { guard, modal } = useMembersGate(`stack_${slug}`);
 
@@ -52,14 +55,16 @@ export function StackBuyBox({
 
   const size = stack.sizes.find((s) => s.sets === sets) ?? stack.sizes[0];
   const lines: Line[] = linesFor(stack.items, sets, withAddon ? extra : []);
-  const total = priceLines(lines, sale.live);
+  const total = priceLines(lines, pricing);
   const next = sale.live
     ? nextSaleStep(lines.map((l) => ({ priceId: product(l.slug).priceId, quantity: l.quantity })))
-    : null;
+    : everyday
+      ? everydayNextStep(total.vials)
+      : null;
   // What the add-on really costs: the order with it minus the order without
   // it (adding vials can also raise the discount on the rest of the stack).
-  const without = priceLines(linesFor(stack.items, sets), sale.live);
-  const withExtra = priceLines(linesFor(stack.items, sets, extra), sale.live);
+  const without = priceLines(linesFor(stack.items, sets), pricing);
+  const withExtra = priceLines(linesFor(stack.items, sets, extra), pricing);
   const addonFull = priceLines(linesFor([], sets, extra), false).full;
   const addsCents = withExtra.price - without.price;
   const isSingleProduct = stack.items.length === 1;
@@ -97,7 +102,7 @@ export function StackBuyBox({
       <div className="order-1 lg:col-start-1 lg:row-start-1">
         <div className="inline-flex items-center gap-2 rounded-full border border-[var(--accent)]/40 bg-[var(--accent)]/15 px-4 py-2 text-sm font-bold tracking-wider text-[var(--accent-dark)]">
           <span className="h-2 w-2 rounded-full bg-[var(--accent)] animate-pulse-slow" />
-          <span>{SALE_NAME[sale.phase].toUpperCase()} PRICING</span>
+          <span>{everyday ? "STACK & SAVE" : `${SALE_NAME[sale.phase].toUpperCase()} PRICING`}</span>
         </div>
         {stack.items.includes("retatrutide") && (
           <RetaPreorderBadge size="md" className="ml-2 align-middle" />
@@ -107,8 +112,10 @@ export function StackBuyBox({
         </h2>
         <p className="mt-3 text-base sm:text-lg text-[var(--primary)]/75 leading-relaxed">
           {stack.items.map((i) => SHORT_NAME[i]).join(" + ")}. Every vial in
-          your cart counts toward your discount: 1 vial 20% off, 2 vials 30%,
-          3 vials 35%, 4+ vials 40%.
+          your cart counts toward your discount:{" "}
+          {everyday
+            ? "2 vials 10% off, 3 vials 15%, 4+ vials 20%."
+            : "1 vial 20% off, 2 vials 30%, 3 vials 35%, 4+ vials 40%."}
         </p>
       </div>
 
@@ -122,7 +129,7 @@ export function StackBuyBox({
 
           <div className={`grid gap-3 ${stack.sizes.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
             {stack.sizes.map((s) => {
-              const p = priceLines(linesFor(stack.items, s.sets), sale.live);
+              const p = priceLines(linesFor(stack.items, s.sets), pricing);
               const active = s.sets === sets;
               const badge =
                 recommended === s.sets
@@ -279,7 +286,11 @@ export function StackBuyBox({
             {total.vials} vial{total.vials === 1 ? "" : "s"} — {formatUsd(total.price)}
           </button>
           <p className="mt-2 text-center text-xs font-semibold text-[var(--accent-dark)]">
-            Sale price applied automatically at checkout. No code needed.
+            {everyday
+              ? total.pct > 0
+                ? "Stack discount applied automatically at checkout."
+                : "Free shipping · 1-on-1 coaching included."
+              : "Sale price applied automatically at checkout. No code needed."}
           </p>
           {isRetaPreorder() && lines.some((l) => l.slug === "retatrutide") && (
             <p className="mt-1.5 text-center text-xs font-semibold text-[var(--primary)]/70">

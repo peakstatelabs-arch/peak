@@ -5,12 +5,12 @@ import posthog from "posthog-js";
 import { formatUsd } from "@/app/lib/money";
 import {
   POWERCUT_SALE,
-  POWERCUT_VALUE_CENTS,
   SALE_NAME,
   withPromoCode,
 } from "@/app/lib/sale";
 import { useSaleStatus, type SaleStatus } from "@/app/lib/useSaleStatus";
 import { ADDONS, PRODUCT_CUTOUT, SHORT_NAME, type AddonKey } from "@/app/lib/bfStacks";
+import { powerCutPrice } from "@/app/lib/powerCutPricing";
 import { RetaPreorderBadge } from "@/app/components/reta/RetaPreorderBadge";
 import { RETA_SHIP_DATE, isRetaPreorder } from "@/app/lib/retaPreorder";
 
@@ -58,11 +58,9 @@ function Check() {
   );
 }
 
-function priceOf({ id, live }: { id: string; live: boolean }) {
-  const value = POWERCUT_VALUE_CENTS[id];
-  const price = POWERCUT_SALE[id].saleCents;
-  const saved = value - price;
-  return { value, price, saved, pct: Math.round((saved / value) * 100), live };
+/** Sale price, or the everyday price (no code) on the everyday site. */
+function priceOf({ id, live, everyday = false }: { id: string; live: boolean; everyday?: boolean }) {
+  return { ...powerCutPrice(id, !everyday), live };
 }
 
 function ClaimButton({ tier, live, big }: { tier: PcTier; live: boolean; big?: boolean }) {
@@ -78,9 +76,11 @@ function ClaimButton({ tier, live, big }: { tier: PcTier; live: boolean; big?: b
       >
         Claim my POWER CUT&trade; →
       </a>
-      <p className="mt-2 text-center text-xs text-white/50">
-        Code {ps.code} is applied for you at checkout.
-      </p>
+      {live && (
+        <p className="mt-2 text-center text-xs text-white/50">
+          Code {ps.code} is applied for you at checkout.
+        </p>
+      )}
       {isRetaPreorder() && (
         <p className="mt-1 text-center text-xs font-semibold text-white/75">
           Pre-order: your full kit ships {RETA_SHIP_DATE}.
@@ -110,7 +110,9 @@ export function PowerCutPicker({
   const sale = useSaleStatus(initialSale);
   const [open, setOpen] = useState<string | null>(null);
   const main = tiers.find((t) => t.id === IDS[tier - 1]) ?? tiers[1];
-  const p = priceOf({ id: main.id, live: sale.live });
+  // The everyday site that follows the sale: regular prices, no promo code.
+  const everyday = sale.phase === "new";
+  const p = priceOf({ id: main.id, live: sale.live, everyday });
   const others = tiers.filter((t) => t.id !== main.id);
 
   return (
@@ -172,7 +174,9 @@ export function PowerCutPicker({
           </span>
         </div>
         <p className="mt-2 inline-flex rounded-full bg-emerald-400/20 px-3 py-1 text-sm font-extrabold text-emerald-300">
-          You save {formatUsd(p.saved)} ({p.pct}% off) · {SALE_NAME[sale.phase]} price
+          {everyday
+            ? `You save ${formatUsd(p.saved)} (${p.pct}%) vs. buying separately`
+            : `You save ${formatUsd(p.saved)} (${p.pct}% off) · ${SALE_NAME[sale.phase]} price`}
         </p>
         <div className="mt-5">
           <ClaimButton tier={main} live={sale.live} big />
@@ -188,7 +192,7 @@ export function PowerCutPicker({
                 .join(" + ")}
             </strong>{" "}
             to your stack at{" "}
-            <strong className="text-[var(--accent)]">40% off</strong>.
+            <strong className="text-[var(--accent)]">{everyday ? "20% off" : "40% off"}</strong>.
           </p>
         )}
       </div>
@@ -200,7 +204,7 @@ export function PowerCutPicker({
       <div className="mt-3 space-y-3">
         {others.map((t) => {
           const n = IDS.indexOf(t.id as (typeof IDS)[number]) + 1;
-          const op = priceOf({ id: t.id, live: sale.live });
+          const op = priceOf({ id: t.id, live: sale.live, everyday });
           const isOpen = open === t.id;
           return (
             <div key={t.id} className="rounded-2xl border border-white/15 bg-white/5">

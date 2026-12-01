@@ -14,6 +14,7 @@ import { CrossSellStrip } from "./CrossSellStrip";
 import { CART_CROSSSELL_SLUGS } from "./crossSell";
 import { isStackPriceId } from "./priceCatalog";
 import { useOnPageRestore } from "@/app/lib/useOnPageRestore";
+import { rememberRegularSite } from "@/app/lib/regularSite";
 import { RETA_SHIP_DATE, isRetaPreorder, isRetaPriceId } from "@/app/lib/retaPreorder";
 
 export function CartDrawer() {
@@ -54,9 +55,11 @@ export function CartDrawer() {
   // the preview and Stripe agree. During the sale every vial counts toward
   // the ladder; otherwise the normal bulk tier applies. Stacks stay outside.
   const sale = useSaleStatus();
-  const priced = priceCart(lines, sale.live);
+  // Everyday site: the bulk tiers count total vials of any mix.
+  const everyday = sale.phase === "new";
+  const priced = priceCart(lines, sale.live, false, everyday);
   const discountableLines = lines.filter((l) => !isStackPriceId(l.priceId));
-  const bulkMaxQty = maxSameProductQty(discountableLines);
+  const bulkMaxQty = everyday ? priced.saleVials : maxSameProductQty(discountableLines);
   const bulkTier = sale.live ? null : bulkTierForQty(bulkMaxQty);
   const bulkNext = sale.live ? null : nextBulkTier(bulkMaxQty);
   const discountPct = priced.pct;
@@ -87,6 +90,8 @@ export function CartDrawer() {
     setCheckoutError(null);
     if (lines.length === 0) return;
     setSubmitting(true);
+    // Buying counts as a choice: next visit, "/" is the regular home page.
+    if (everyday) rememberRegularSite();
     try {
       const res = await fetch("/api/create-checkout-session", {
         method: "POST",
@@ -241,7 +246,8 @@ export function CartDrawer() {
                 pct={discountPct}
                 nextPct={bulkNext?.pct ?? 0}
                 addForNext={addForNext}
-                productName={topLine?.name}
+                productName={everyday ? undefined : topLine?.name}
+                anyMix={everyday}
                 scope={priced.hasStackLines ? "your other vials" : "the whole cart"}
               />
             )}
@@ -446,7 +452,10 @@ function BulkNudge({
   addForNext,
   productName,
   scope,
+  anyMix = false,
 }: {
+  /** Everyday site: any vials count toward the tier. */
+  anyMix?: boolean;
   active: boolean;
   pct: number;
   nextPct: number;
@@ -456,8 +465,9 @@ function BulkNudge({
   scope: string;
 }) {
   const hasNext = nextPct > 0 && addForNext > 0;
-  const moreLabel =
-    productName && addForNext === 1
+  const moreLabel = anyMix
+    ? nextStepAction({ pct: nextPct, addVials: addForNext })
+    : productName && addForNext === 1
       ? `Add 1 more ${productName}`
       : `Add ${addForNext} more of one product`;
 
@@ -491,7 +501,7 @@ function BulkNudge({
               d="M13 10V3L4 14h7v7l9-11h-7z"
             />
           </svg>
-          Buy more of one product, save more
+          {anyMix ? "Stack more vials, save more" : "Buy more of one product, save more"}
         </p>
       )}
       {hasNext ? (

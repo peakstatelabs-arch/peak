@@ -98,7 +98,9 @@ function loadCalScript() {
 
 export function FloatingCTA() {
   const pathname = usePathname();
-  const dark = useSaleStatus().live;
+  const saleStatus = useSaleStatus();
+  // Dark theme during the sale and on the everyday site that follows it.
+  const dark = saleStatus.live || saleStatus.phase === "new";
   // The Black Friday landing is served at "/" during the sale, so detect it by
   // its marker rather than the path (the regular homepage keeps the button).
   const [onSaleLanding, setOnSaleLanding] = useState(false);

@@ -1,13 +1,16 @@
 import { Container } from "@/app/components/Container";
 import { Section } from "@/app/components/Section";
 import { formatUsd } from "@/app/lib/money";
-import { POWERCUT_SALE, POWERCUT_VALUE_CENTS, SALE_NAME } from "@/app/lib/sale";
+import { SALE_NAME } from "@/app/lib/sale";
+import { powerCutPrice } from "@/app/lib/powerCutPricing";
 import { getSalePhase } from "@/app/lib/salePhaseServer";
 import { RetaPreorderBadge } from "@/app/components/reta/RetaPreorderBadge";
 import {
   STACKS,
   STACK_ORDER,
   stackFromPrice,
+  priceLines,
+  linesFor,
   type StackSlug,
 } from "@/app/lib/bfStacks";
 
@@ -21,21 +24,26 @@ export async function OtherStacks({
   title?: string;
   hidePowerCut?: boolean;
 }) {
-  // Titles are written with "Black Friday"; show the current sale's name.
-  title = title.replace("Black Friday", SALE_NAME[await getSalePhase()]);
-  const pcPct = Math.round(
-    ((POWERCUT_VALUE_CENTS.single - POWERCUT_SALE.single.saleCents) /
-      POWERCUT_VALUE_CENTS.single) *
-      100,
-  );
+  const phase = await getSalePhase();
+  // The everyday site that follows the sale: regular prices, savings vs.
+  // buying the vials separately.
+  const everyday = phase === "new";
+  // Titles are written with "Black Friday"; show the current sale's name
+  // (none on the everyday site: "Explore Every Stack").
+  title = everyday
+    ? title.replace("Black Friday ", "")
+    : title.replace("Black Friday", SALE_NAME[phase]);
+  const pc = powerCutPrice("single", !everyday);
+  const pcBest = powerCutPrice("triple", !everyday);
+  const pcPct = everyday ? pcBest.pct : pc.pct;
   const pcCard = [
     {
       key: "powercut",
       name: "POWER CUT™",
       tagline: "Burn fat and build lean muscle — the full recomposition.",
-      href: "/powercutsale?tier=1",
+      href: everyday ? "/getpowercut?tier=1" : "/powercutsale?tier=1",
       image: "/power-cut-stack-v2.webp",
-      from: POWERCUT_SALE.single.saleCents,
+      from: pc.price,
       pct: pcPct,
       reta: true,
     },
@@ -44,7 +52,11 @@ export async function OtherStacks({
     ...(hidePowerCut ? [] : pcCard),
     ...STACK_ORDER.filter((s) => s !== current).map((s) => {
       const st = STACKS[s];
-      const p = stackFromPrice(st);
+      const p = stackFromPrice(st, phase === "new" ? phase : true);
+      // Everyday: badge the biggest saving (largest size), "Save up to N%".
+      const best = everyday
+        ? priceLines(linesFor(st.items, st.sizes[st.sizes.length - 1].sets), phase)
+        : p;
       return {
         key: s,
         name: st.name,
@@ -53,7 +65,7 @@ export async function OtherStacks({
         // See-through photo of a 1× stack (works on light and dark pages).
         image: st.heroBySets?.[st.defaultHeroSets ?? 1] ?? st.hero,
         from: p.price,
-        pct: p.pct,
+        pct: best.pct,
         reta: st.items.includes("retatrutide"),
       };
     }),
@@ -88,9 +100,11 @@ export async function OtherStacks({
                 <p className="text-sm text-[var(--primary)]/70 leading-snug">{c.tagline}</p>
                 <p className="mt-1.5 text-sm font-bold text-[var(--primary)]">
                   From {formatUsd(c.from)}{" "}
-                  <span className="ml-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
-                    {c.pct}% off
-                  </span>
+                  {c.pct > 0 && (
+                    <span className="ml-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                      {everyday ? `Save up to ${c.pct}%` : `${c.pct}% off`}
+                    </span>
+                  )}
                 </p>
               </div>
             </a>
@@ -104,7 +118,9 @@ export async function OtherStacks({
                 Build your own stack
               </span>
               <span className="mt-1 block text-sm text-[var(--primary)]/70">
-                Pick any vials. 1 = 20% off · 2 = 30% · 3 = 35% · 4+ = 40%
+                {everyday
+                  ? "Pick any vials. 2 = 10% off · 3 = 15% · 4+ = 20%"
+                  : "Pick any vials. 1 = 20% off · 2 = 30% · 3 = 35% · 4+ = 40%"}
               </span>
             </span>
           </a>

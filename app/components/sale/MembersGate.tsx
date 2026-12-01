@@ -5,6 +5,7 @@ import posthog from "posthog-js";
 import { readClientContact, saveClientContact } from "@/app/lib/clientContact";
 import { acknowledgeDisclaimer } from "@/app/lib/disclaimer";
 import { BF_GATE_STORAGE_KEY } from "@/app/lib/bfStacks";
+import { useSaleStatus } from "@/app/lib/useSaleStatus";
 
 /** True when this visitor skipped the /research-access sign-up and has no account yet. */
 export function needsMembership(): boolean {
@@ -70,6 +71,8 @@ function MembersGateModal({
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // Everyday site: same members-only step, without the sale wording.
+  const everyday = useSaleStatus().phase === "new";
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -119,7 +122,7 @@ function MembersGateModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Members-only sale"
+        aria-label={everyday ? "Members only" : "Members-only sale"}
         className="relative w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-[#0b0f1a] p-6 sm:p-8 text-white shadow-2xl"
       >
         <button
@@ -131,14 +134,15 @@ function MembersGateModal({
           ✕
         </button>
         <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[var(--accent)]">
-          Members-only sale
+          {everyday ? "Members only" : "Members-only sale"}
         </p>
         <h2 className="mt-2 text-2xl sm:text-3xl font-extrabold leading-tight">
-          Your stack is ready. Unlock your sale pricing.
+          {everyday ? "Your stack is ready." : "Your stack is ready. Unlock your sale pricing."}
         </h2>
         <p className="mt-2 text-sm text-white/70">
-          Up to 60% off is reserved for members. Create your free account in
-          30 seconds to claim it.
+          {everyday
+            ? "Create your free account in 30 seconds to continue."
+            : "Up to 60% off is reserved for members. Create your free account in 30 seconds to claim it."}
         </p>
         <form onSubmit={submit} className="mt-5 space-y-3">
           <label className="block text-sm font-bold">
@@ -178,7 +182,7 @@ function MembersGateModal({
             disabled={submitting}
             className="w-full rounded-xl bg-[var(--accent)] py-3.5 text-base font-extrabold text-[#0b0f1a] hover:opacity-90 disabled:opacity-60"
           >
-            {submitting ? "Unlocking…" : "Unlock sale pricing →"}
+            {submitting ? "Unlocking…" : everyday ? "Continue →" : "Unlock sale pricing →"}
           </button>
         </form>
       </div>

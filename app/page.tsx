@@ -36,6 +36,8 @@ export const dynamic = "force-dynamic";
 export default async function Home() {
   const initialSale = await getSaleStatus();
   const retaPreorder = isRetaPreorder();
+  // The everyday site that follows the sale (preview mode=new until launch).
+  const everyday = initialSale.phase === "new";
   // DIY-vs-stack comparison: one POWER CUT™ stack vs the same vials as singles.
   const cmp = siteCopy.comparison.powercut;
   const cmpPriceCents = initialSale.live
@@ -44,7 +46,7 @@ export default async function Home() {
   return (
     <div
       id="top"
-      className={`min-h-screen bg-white text-[var(--primary)] ${initialSale.live ? "bf-dark" : ""}`}
+      className={`min-h-screen bg-white text-[var(--primary)] ${initialSale.live || everyday ? "bf-dark" : ""}`}
     >
       {/* Urgency Banner — replaced by the sale bar while the sale is live */}
       {!initialSale.live && (
@@ -53,7 +55,7 @@ export default async function Home() {
             <UrgencyBanner
               lineOne={siteCopy.urgencyBanner.lineOne}
               lineTwo={siteCopy.urgencyBanner.lineTwo}
-              shippingText={siteCopy.urgencyBanner.shippingText}
+              shippingText={retaPreorder ? `Pre-order · Ships ${RETA_SHIP_DATE}` : siteCopy.urgencyBanner.shippingText}
               stacks={siteCopy.urgencyBanner.stacks}
             />
           </Container>
@@ -97,16 +99,20 @@ export default async function Home() {
               <span className="lg:hidden">{siteCopy.brand.retaCtaLabelShort}</span>
               <span className="hidden lg:inline">{siteCopy.brand.retaCtaLabel}</span>
             </HeaderCrossLink>
-            {initialSale.live && (
+            {(initialSale.live || everyday) && (
               <a
                 href="/buildyourstack"
                 className="inline-flex h-10 items-center whitespace-nowrap rounded-xl border border-[var(--accent)]/70 bg-white/5 px-2.5 sm:px-4 text-[clamp(11.5px,3.4vw,13px)] sm:text-sm font-extrabold text-[var(--accent)] shadow-[0_0_18px_rgba(120,220,229,0.18)] backdrop-blur transition-colors hover:bg-[var(--accent)]/10"
               >
-                <span className="max-[359px]:hidden">Build your own stack →</span>
-                <span className="hidden max-[359px]:inline">Build your own →</span>
+                <span className="max-[359px]:hidden">
+                  {everyday ? "Shop Single Vials →" : "Build your own stack →"}
+                </span>
+                <span className="hidden max-[359px]:inline">
+                  {everyday ? "Single Vials →" : "Build your own →"}
+                </span>
               </a>
             )}
-            {!initialSale.live && (
+            {!initialSale.live && !everyday && (
               <a
                 href={siteCopy.brand.primaryCtaHref}
                 className="btn-primary inline-flex h-10 items-center justify-center rounded-xl px-5 text-sm font-semibold"
@@ -369,6 +375,32 @@ export default async function Home() {
                     ))}
                   </div>
 
+                  {/* Everyday: the stack discount, front and center */}
+                  {everyday && (
+                    <div className="mt-8 mx-auto max-w-3xl rounded-2xl border border-[var(--accent)]/50 bg-[#0b0f1a]/60 p-4">
+                      <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[var(--accent)]">
+                        Stack &amp; save — every vial counts
+                      </p>
+                      <div className="mt-3 grid grid-cols-3 gap-2">
+                        {[
+                          ["2 vials", "10%"],
+                          ["3 vials", "15%"],
+                          ["4+ vials", "20%"],
+                        ].map(([v, p]) => (
+                          <div key={v} className="rounded-xl bg-white/5 px-2 py-2.5">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-white/60">{v}</p>
+                            <p className="text-2xl font-black text-[var(--accent)]">
+                              {p} <span className="text-sm">off</span>
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                      <p className="mt-3 text-xs text-white/70">
+                        Mix any products — the discount covers your whole order.
+                      </p>
+                    </div>
+                  )}
+
                   {/* Sale: the vial ladder, front and center */}
                   {initialSale.live && (
                     <div className="mt-8 mx-auto max-w-3xl rounded-2xl border border-[var(--accent)]/50 bg-[#0b0f1a]/60 p-4">
@@ -416,8 +448,8 @@ export default async function Home() {
 
                   {/* CTA */}
                   <TrackedLink
-                    href={initialSale.live ? "/buildyourstack" : "/singles"}
-                    className={initialSale.live
+                    href={initialSale.live || everyday ? "/buildyourstack" : "/singles"}
+                    className={initialSale.live || everyday
                       ? "mt-8 inline-flex h-14 items-center justify-center whitespace-nowrap rounded-2xl bg-[var(--accent)] w-full sm:w-auto gap-1 px-3 sm:px-10 text-[13px] sm:text-lg font-black uppercase tracking-normal sm:tracking-wide text-[#0b0f1a] shadow-2xl ring-4 ring-[var(--accent)]/25 transition-transform hover:scale-[1.02]"
                       : "btn-accent inline-flex h-14 items-center justify-center rounded-2xl px-10 text-lg font-semibold mt-8"}
                     event="shop_singles_click"
@@ -439,7 +471,9 @@ export default async function Home() {
         </Section>
 
         {/* Sale: every Black Friday stack, right under the singles offer */}
-        {initialSale.live && <OtherStacks hidePowerCut title="Explore Every Black Friday Stack" />}
+        {(initialSale.live || everyday) && (
+          <OtherStacks hidePowerCut title="Explore Every Black Friday Stack" />
+        )}
 
         {/* Body Composition Blueprint - low-ticket info product */}
         <Section className="bg-[var(--muted)]">

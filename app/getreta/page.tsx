@@ -158,11 +158,13 @@ function TrustItem({ children }: { children: React.ReactNode }) {
 
 export default async function GetRetaPage() {
   const initialSale = await getSaleStatus();
+  // Dark theme during the sale and on the everyday site that follows it.
+  const dark = initialSale.live || initialSale.phase === "new";
   return (
     <CartProvider>
       <div
         id="top"
-        className={`min-h-screen bg-white text-[var(--primary)] ${initialSale.live ? "bf-dark" : ""}`}
+        className={`min-h-screen bg-white text-[var(--primary)] ${dark ? "bf-dark" : ""}`}
       >
         {/* Header */}
         <header className="sticky top-0 z-50 border-b border-[var(--border)] glass">
@@ -268,7 +270,7 @@ export default async function GetRetaPage() {
                     />
                     <div className="absolute inset-0 -z-10 bg-gradient-to-br from-[var(--accent)]/30 to-[var(--accent)]/10 blur-3xl rounded-full scale-90" />
                     <div
-                      className={`absolute bottom-4 rounded-2xl backdrop-blur border px-4 py-3 shadow-lg ${initialSale.live ? "-left-2 sm:-left-6 coa-solid border-white/15" : "left-4 bg-white/90 border-[var(--border)]"}`}
+                      className={`absolute bottom-4 rounded-2xl backdrop-blur border px-4 py-3 shadow-lg ${dark ? "-left-2 sm:-left-6 coa-solid border-white/15" : "left-4 bg-white/90 border-[var(--border)]"}`}
                     >
                       <p className="text-xs font-bold uppercase tracking-wider text-[var(--accent-dark)]">
                         COA Verified
@@ -522,7 +524,9 @@ export default async function GetRetaPage() {
           </Section>
 
           {/* ── Reta vs. the stack (soft upsell) — sale: every stack ── */}
-          {initialSale.live ? (
+          {initialSale.phase === "new" ? (
+            <OtherStacks title="Explore Every Black Friday Stack" />
+          ) : initialSale.live ? (
             <OtherStacks current="shred" title="Stack It & Save More This Black Friday" />
           ) : (
             <>

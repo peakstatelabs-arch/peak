@@ -23,7 +23,17 @@ export function BuildYourStack({ initialSale }: { initialSale: SaleStatus }) {
   const { lines, hydrated, addItem, setQuantity, openCart } = useCart();
   const { guard, modal } = useMembersGate("buildyourstack");
   const shown = hydrated ? lines : [];
-  const priced = priceCart(shown, sale.live);
+  // Everyday site: the 10/15/20% discount on total vials of any mix.
+  const everyday = sale.phase === "new";
+  const priced = priceCart(shown, sale.live, false, everyday);
+  const tiers = everyday
+    ? [
+        { minVials: 2, pct: 10 },
+        { minVials: 3, pct: 15 },
+        { minVials: 4, pct: 20 },
+      ]
+    : LADDER;
+  const topPct = tiers[tiers.length - 1].pct;
   const qtyOf = (priceId: string) =>
     shown.find((l) => l.priceId === priceId)?.quantity ?? 0;
 
@@ -62,9 +72,9 @@ export function BuildYourStack({ initialSale }: { initialSale: SaleStatus }) {
     <div className="pb-20">
       {modal}
       <div className="mx-auto max-w-5xl px-4">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
-          {LADDER.map((t) => {
-            const reached = sale.live && priced.saleVials >= t.minVials;
+        <div className={`grid gap-2 sm:gap-3 ${everyday ? "grid-cols-3" : "grid-cols-2 sm:grid-cols-4"}`}>
+          {tiers.map((t) => {
+            const reached = (sale.live || everyday) && priced.saleVials >= t.minVials;
             return (
               <div
                 key={t.minVials}
@@ -118,21 +128,25 @@ export function BuildYourStack({ initialSale }: { initialSale: SaleStatus }) {
                 <p className="mt-3 flex-1 text-sm text-[var(--primary)]/70 leading-relaxed">
                   {p.blurb}
                 </p>
-                {sale.live && (
+                {(sale.live || everyday) && (
                   <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-[var(--accent)]/30 bg-[var(--accent)]/[0.08] px-3 py-2">
-                    <span className="tabular-nums">
-                      <span className="was-price mr-1.5 text-sm line-through">{p.price}</span>
-                      <span className="text-lg font-black text-[var(--primary)]">
-                        {formatUsd(pctOff(p.priceCents, 20))}
+                    {everyday ? (
+                      <span className="text-lg font-black text-[var(--primary)] tabular-nums">{p.price}</span>
+                    ) : (
+                      <span className="tabular-nums">
+                        <span className="was-price mr-1.5 text-sm line-through">{p.price}</span>
+                        <span className="text-lg font-black text-[var(--primary)]">
+                          {formatUsd(pctOff(p.priceCents, 20))}
+                        </span>
+                        <span className="ml-1.5 rounded-full bg-emerald-400/20 px-2 py-0.5 text-[10px] font-extrabold text-emerald-400">
+                          20% OFF
+                        </span>
                       </span>
-                      <span className="ml-1.5 rounded-full bg-emerald-400/20 px-2 py-0.5 text-[10px] font-extrabold text-emerald-400">
-                        20% OFF
-                      </span>
-                    </span>
+                    )}
                     <span className="text-right text-[11px] leading-tight text-[var(--primary)]/70">
                       as low as
                       <span className="block text-sm font-extrabold text-[var(--accent)] tabular-nums">
-                        {formatUsd(pctOff(p.priceCents, 40))}
+                        {formatUsd(pctOff(p.priceCents, topPct))}
                       </span>
                       <span className="block">in a 4+ stack</span>
                     </span>
