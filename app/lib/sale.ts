@@ -27,7 +27,7 @@ export const SALE_ENDS_AT_MS = Date.parse("2026-11-30T23:59:59.999-05:00");
 export type SalePhase = "pre" | "bf" | "cm" | "over" | "new";
 
 /** Flip to true to launch the everyday site for everyone. */
-export const SITE_V2_LIVE = false;
+export const SITE_V2_LIVE = true;
 
 export function salePhaseAt(nowMs: number): SalePhase {
   if (nowMs < SALE_STARTS_AT_MS) return "pre";

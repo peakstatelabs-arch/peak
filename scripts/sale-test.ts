@@ -140,7 +140,7 @@ await t("phases: pre → Black Friday (Nov 19–27) → Cyber Monday (to Nov 30)
   assert.equal(sale.salePhaseAt(T("2026-11-27T23:59:59-05:00")), "bf");
   assert.equal(sale.salePhaseAt(T("2026-11-28T00:00:00-05:00")), "cm");
   assert.equal(sale.salePhaseAt(T("2026-11-30T23:59:59-05:00")), "cm");
-  assert.equal(sale.salePhaseAt(T("2026-12-01T00:00:00-05:00")), "over");
+  assert.equal(sale.salePhaseAt(T("2026-12-01T00:00:00-05:00")), "new"); // everyday site
   const f = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "numeric", hour12: true });
   assert.equal(f.format(new Date(sale.SALE_STARTS_AT_MS)), "Thursday, November 19 at 12:00 AM");
   assert.equal(f.format(new Date(sale.SALE_ENDS_AT_MS)), "Monday, November 30 at 11:59 PM");
@@ -213,8 +213,9 @@ await t("POWER CUT add-on: verified paid session → 40%, email prefilled", asyn
   r = await checkout([[GHK, 1]], BF, { pc: "cs_unpaid_123" });
   assert.equal(r.coupon.percent_off, 20); // normal ladder, no add-on bonus
   assert.equal(r.params.customer_email, undefined);
+  // After the sale the add-on gets the top everyday tier (20%).
   r = await checkout([[GHK, 1]], AFTER, { pc: "cs_paid_123" });
-  assert.equal(r.params.discounts, undefined);
+  assert.deepEqual(r.params.discounts, [{ coupon: "BULK20" }]);
 });
 
 await t("sessions can't be paid long after the sale; ≥30 min, ≤24h", async () => {
@@ -229,7 +230,7 @@ await t("sessions can't be paid long after the sale; ≥30 min, ≤24h", async (
 });
 
 await t("before and after the sale: normal bulk rules, no expiry", async () => {
-  for (const iso of [BEFORE, AFTER]) {
+  for (const iso of [BEFORE]) {
     let r = await sameAsDrawer([[R, 1]], iso, 21500);
     assert.equal(r.params.allow_promotion_codes, true);
     assert.equal(r.params.expires_at, undefined);
@@ -267,9 +268,9 @@ await t("everyday site (preview mode=new): any-mix 10/15/20 via BULK coupons, me
   r = await checkout([[GHK, 1]], AFTER, { cookie, pc: "cs_paid_123" });
   assert.deepEqual(r.params.discounts, [{ coupon: "BULK20" }]);
   assert.equal(r.params.customer_email, "buyer@example.com");
-  // Without the cookie the live site is unchanged (same-product rule).
+  // Launched: no cookie needed after the sale.
   r = await checkout([[R, 1], [CJC, 1]], AFTER);
-  assert.equal(r.params.allow_promotion_codes, true);
+  assert.deepEqual(r.params.discounts, [{ coupon: "BULK10" }]);
   assert.equal(sale.salePhaseAt(T(AFTER)), sale.SITE_V2_LIVE ? "new" : "over");
 });
 
