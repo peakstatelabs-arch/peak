@@ -18,7 +18,11 @@ export const RETA_SHIPS_AT_MS = Date.parse("2026-12-07T00:00:00.000-05:00");
 
 export const RETA_PREORDER_BADGE = `Pre-order · Ships ${RETA_SHIP_DATE}`;
 
+/** Retatrutide is back in stock: every pre-order badge and note is off. */
+export const RETA_BACK_IN_STOCK = true;
+
 export function isRetaPreorder(nowMs: number = Date.now()): boolean {
+  if (RETA_BACK_IN_STOCK) return false;
   return nowMs <= RETA_PREORDER_ENDS_AT_MS;
 }
 
