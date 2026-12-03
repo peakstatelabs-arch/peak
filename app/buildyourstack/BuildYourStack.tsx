@@ -4,7 +4,7 @@ import { useCart } from "@/app/singles/cart/CartContext";
 import { formatUsd } from "@/app/lib/money";
 import { LADDER, pctOff, priceCart } from "@/app/lib/sale";
 import { useSaleStatus, type SaleStatus } from "@/app/lib/useSaleStatus";
-import { trackAddToCartInPostHog } from "@/app/lib/trackAddToCart";
+import { pingCartEvent, trackAddToCartInPostHog } from "@/app/lib/trackAddToCart";
 import { PRODUCT_CUTOUT, product, supplyFor, type ProductSlug } from "@/app/lib/bfStacks";
 import { useMembersGate } from "@/app/components/sale/MembersGate";
 import { RetaPreorderBadge } from "@/app/components/reta/RetaPreorderBadge";
@@ -58,6 +58,16 @@ export function BuildYourStack({ initialSale }: { initialSale: SaleStatus }) {
           product_slug: p.slug,
           product_name: p.name,
           price_id: p.priceId,
+          dose: p.dose,
+          unit_price_cents: p.priceCents,
+          quantity: 1,
+        });
+        // Zapier abandoned-cart ping, same as every add-to-cart button.
+        pingCartEvent({
+          funnel: "buildyourstack",
+          product_slug: p.slug,
+          price_id: p.priceId,
+          product_name: p.name,
           dose: p.dose,
           unit_price_cents: p.priceCents,
           quantity: 1,

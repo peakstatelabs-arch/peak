@@ -1,4 +1,5 @@
 import posthog from "posthog-js";
+import { readClientContact } from "./clientContact";
 
 /**
  * Report a cart add to PostHog as `add_to_cart_click` — the same event name
@@ -25,5 +26,32 @@ export function trackAddToCartInPostHog(props: {
     posthog.capture("add_to_cart_click", props, { send_instantly: true });
   } catch (err) {
     console.error("PostHog add_to_cart_click failed:", err);
+  }
+}
+
+/**
+ * The Zapier abandoned-cart ping (/api/cart-event): the same payload every
+ * add-to-cart button sends, with the visitor's saved name/email when known.
+ * Fire-and-forget; never throws.
+ */
+export function pingCartEvent(props: Record<string, unknown>): void {
+  try {
+    const { email, name, sessionId } = readClientContact();
+    fetch("/api/cart-event", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      keepalive: true,
+      body: JSON.stringify({
+        event: "add_to_cart_click",
+        email: email ?? null,
+        name: name ?? null,
+        user_id: email ?? null,
+        session_id: sessionId ?? null,
+        url: typeof window !== "undefined" ? window.location.href : null,
+        ...props,
+      }),
+    }).catch(() => {});
+  } catch {
+    // Never let analytics failures block the cart.
   }
 }

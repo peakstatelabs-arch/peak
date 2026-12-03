@@ -6,7 +6,7 @@ import { CrossSellStrip } from "@/app/singles/cart/CrossSellStrip";
 import { formatUsd } from "@/app/lib/money";
 import { everydayNextStep, nextSaleStep, nextStepAction, pctOff, SALE_NAME } from "@/app/lib/sale";
 import { useSaleStatus, type SaleStatus } from "@/app/lib/useSaleStatus";
-import { trackAddToCartInPostHog } from "@/app/lib/trackAddToCart";
+import { pingCartEvent, trackAddToCartInPostHog } from "@/app/lib/trackAddToCart";
 import { RetaPreorderBadge } from "@/app/components/reta/RetaPreorderBadge";
 import { RETA_SHIP_DATE, isRetaPreorder } from "@/app/lib/retaPreorder";
 import {
@@ -93,6 +93,17 @@ export function StackBuyBox({
         quantity: l.quantity,
       });
     }
+    // Zapier abandoned-cart ping: one per click, for the whole stack.
+    pingCartEvent({
+      funnel: `stack_${slug}`,
+      product: `${stack.name} stack`,
+      product_slug: slug,
+      product_name: `${stack.name} stack (${sets}×)`,
+      items: lines.map((l) => `${l.quantity}× ${product(l.slug).name}`).join(", "),
+      quantity: total.vials,
+      unit_price_cents: total.price,
+      price: formatUsd(total.price),
+    });
     openCart();
   }
 

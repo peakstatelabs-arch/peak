@@ -11,6 +11,7 @@ import {
 import { useSaleStatus, type SaleStatus } from "@/app/lib/useSaleStatus";
 import { ADDONS, PRODUCT_CUTOUT, SHORT_NAME, type AddonKey } from "@/app/lib/bfStacks";
 import { powerCutPrice } from "@/app/lib/powerCutPricing";
+import { pingCartEvent } from "@/app/lib/trackAddToCart";
 import { RetaPreorderBadge } from "@/app/components/reta/RetaPreorderBadge";
 import { RETA_SHIP_DATE, isRetaPreorder } from "@/app/lib/retaPreorder";
 
@@ -63,15 +64,39 @@ function priceOf({ id, live, everyday = false }: { id: string; live: boolean; ev
   return { ...powerCutPrice(id, !everyday), live };
 }
 
-function ClaimButton({ tier, live, big }: { tier: PcTier; live: boolean; big?: boolean }) {
+function ClaimButton({
+  tier,
+  live,
+  big,
+  everyday = false,
+}: {
+  tier: PcTier;
+  live: boolean;
+  big?: boolean;
+  everyday?: boolean;
+}) {
   const ps = POWERCUT_SALE[tier.id];
   const href = live ? withPromoCode(tier.stripeUrl, ps.code) : tier.stripeUrl;
+  const price = powerCutPrice(tier.id, !everyday).price;
   return (
     <>
       <a
         href={href}
         data-rewardful
-        onClick={() => track("bf_powercut_checkout", { tier: tier.id })}
+        onClick={() => {
+          track("bf_powercut_checkout", { tier: tier.id });
+          // Zapier abandoned-cart ping — same payload as the home page's
+          // POWER CUT™ buttons.
+          pingCartEvent({
+            funnel: "powercut",
+            product: "POWER CUT™ Stack",
+            tier: tier.name,
+            tier_id: tier.id,
+            price: formatUsd(price),
+            sale_code: live ? ps.code : undefined,
+            source: "powercut_page",
+          });
+        }}
         className={`flex items-center justify-center whitespace-nowrap rounded-2xl bg-[var(--accent)] px-4 font-black text-[#0b0f1a] hover:opacity-90 ${big ? "h-16 text-lg sm:text-xl" : "h-14 text-base sm:text-lg"}`}
       >
         Claim my POWER CUT&trade; →
@@ -179,7 +204,7 @@ export function PowerCutPicker({
             : `You save ${formatUsd(p.saved)} (${p.pct}% off) · ${SALE_NAME[sale.phase]} price`}
         </p>
         <div className="mt-5">
-          <ClaimButton tier={main} live={sale.live} big />
+          <ClaimButton tier={main} live={sale.live} everyday={everyday} big />
         </div>
         {addon && (
           <p className="mt-4 rounded-xl bg-white/5 px-4 py-3 text-sm text-white/80">
@@ -254,7 +279,7 @@ export function PowerCutPicker({
                     </span>
                   </p>
                   <div className="mt-4">
-                    <ClaimButton tier={t} live={sale.live} />
+                    <ClaimButton tier={t} live={sale.live} everyday={everyday} />
                   </div>
                 </div>
               )}
