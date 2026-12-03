@@ -95,7 +95,9 @@ export function StackBuyBox({
     }
     // Zapier abandoned-cart ping: one per click, for the whole stack.
     pingCartEvent({
-      funnel: `stack_${slug}`,
+      // "singles" = the Zap's Singles abandoned-cart path (same email).
+      funnel: "singles",
+      source: `stack_${slug}`,
       product: `${stack.name} stack`,
       product_slug: slug,
       product_name: `${stack.name} stack (${sets}×)`,

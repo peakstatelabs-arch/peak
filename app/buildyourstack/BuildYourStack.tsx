@@ -64,7 +64,9 @@ export function BuildYourStack({ initialSale }: { initialSale: SaleStatus }) {
         });
         // Zapier abandoned-cart ping, same as every add-to-cart button.
         pingCartEvent({
-          funnel: "buildyourstack",
+          // "singles" = the Zap's Singles abandoned-cart path.
+          funnel: "singles",
+          source: "buildyourstack",
           product_slug: p.slug,
           price_id: p.priceId,
           product_name: p.name,

@@ -119,7 +119,9 @@ export function BundleBuyBox({
           keepalive: true,
           body: JSON.stringify({
             event: "add_to_cart_click",
-            funnel,
+            // "singles" = the Zap's Singles abandoned-cart path.
+            funnel: "singles",
+            source: funnel,
             email: email ?? null,
             name: name ?? null,
             user_id: email ?? null,

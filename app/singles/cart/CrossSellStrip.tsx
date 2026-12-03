@@ -68,7 +68,9 @@ export function CrossSellStrip({
         keepalive: true,
         body: JSON.stringify({
           event: "add_to_cart_click",
-          funnel: `cross_sell_${variant}`,
+          // "singles" = the Zap's Singles abandoned-cart path.
+          funnel: "singles",
+          source: `cross_sell_${variant}`,
           email: email ?? null,
           name: name ?? null,
           user_id: email ?? null,
