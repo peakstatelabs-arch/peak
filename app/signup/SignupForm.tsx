@@ -30,10 +30,14 @@ function memberCount(now = Date.now()): number {
 const subscribeNoop = () => () => {};
 const getServerMemberCount = () => null;
 
-/** Fire-and-forget PostHog capture that never breaks the form. */
+/**
+ * Fire-and-forget PostHog capture that never breaks the form. Sent instantly
+ * (not batched): right after sign-up the page can navigate away, and a
+ * batched event would be lost — the funnel's "created account" step.
+ */
 function track(event: string, props?: Record<string, string>) {
   try {
-    posthog.capture(event, props);
+    posthog.capture(event, props, { send_instantly: true });
   } catch (err) {
     console.error("PostHog capture failed:", err);
   }
