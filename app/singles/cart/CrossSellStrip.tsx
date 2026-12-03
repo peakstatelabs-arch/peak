@@ -68,8 +68,9 @@ export function CrossSellStrip({
         keepalive: true,
         body: JSON.stringify({
           event: "add_to_cart_click",
-          // "singles" = the Zap's Singles abandoned-cart path.
-          funnel: "singles",
+          // Zap paths: in-cart adds ("cross_sell_cart") go to Get Reta, as
+          // set up in the Zap; on-page suggestions go to Singles.
+          funnel: variant === "cart" ? "cross_sell_cart" : "singles",
           source: `cross_sell_${variant}`,
           email: email ?? null,
           name: name ?? null,
