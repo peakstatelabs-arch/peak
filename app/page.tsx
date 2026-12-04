@@ -88,17 +88,17 @@ export default async function Home() {
           </nav>
           <div className="flex items-center gap-2.5 sm:gap-6">
             {/* Shortcut for Reta-aware visitors — text-weight so the hero stays untouched
-                and the primary CTA keeps visual priority. Hidden md→lg, where the nav
-                already fills the bar; short label on phones so it fits beside the CTA. */}
-            <HeaderCrossLink
-              href={siteCopy.brand.retaCtaHref}
-              event="reta_entry_click"
-              source="header"
-              className="md:hidden lg:inline-flex"
-            >
-              <span className="lg:hidden">{siteCopy.brand.retaCtaLabelShort}</span>
-              <span className="hidden lg:inline">{siteCopy.brand.retaCtaLabel}</span>
-            </HeaderCrossLink>
+                and the primary CTA keeps visual priority. Desktop only (lg+): on phones
+                and tablets it's in the logo menu, so the header keeps one button. */}
+            <span className="hidden lg:inline-flex">
+              <HeaderCrossLink
+                href={siteCopy.brand.retaCtaHref}
+                event="reta_entry_click"
+                source="header"
+              >
+                {siteCopy.brand.retaCtaLabel}
+              </HeaderCrossLink>
+            </span>
             {(initialSale.live || everyday) && (
               <a
                 href="/buildyourstack"
