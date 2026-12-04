@@ -86,8 +86,32 @@ export async function AccessPage({ variant }: { variant: "signup" | "research" }
               )}
             </div>
 
-            {/* The form, right away */}
-            <div id={SIGNUP_FORM_ID} className="max-w-md mx-auto mt-7 scroll-mt-20 rounded-3xl text-left">
+            {/* WHY we ask — above the form, where the decision is made */}
+            {!initialSale.live && (
+              <div className="max-w-md mx-auto mt-6 flex items-start gap-3 rounded-2xl border border-[var(--accent)]/45 bg-[var(--accent)]/10 px-4 py-3.5 text-left">
+                <svg
+                  className="mt-0.5 h-5 w-5 flex-shrink-0 text-[var(--accent)]"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  aria-hidden="true"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6L12 3Z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m9 12 2 2 4-4" />
+                </svg>
+                <p className="text-sm leading-relaxed text-[var(--primary)]/85">
+                  <span className="block text-xs font-extrabold uppercase tracking-[0.14em] text-[var(--accent)]">
+                    Why we ask
+                  </span>
+                  Due to regulatory changes in this industry, we require an
+                  account to access product information.
+                </p>
+              </div>
+            )}
+
+            {/* The form */}
+            <div id={SIGNUP_FORM_ID} className="max-w-md mx-auto mt-5 scroll-mt-20 rounded-3xl text-left">
               <SignupForm
                 initialSale={initialSale}
                 events={isResearch ? "research_access" : "signup_page"}
@@ -95,12 +119,7 @@ export async function AccessPage({ variant }: { variant: "signup" | "research" }
               />
             </div>
 
-            {/* Why an account is needed */}
-            <p className="max-w-md mx-auto mt-6 text-center text-sm text-[var(--primary)]/65 leading-relaxed">
-              Due to regulatory changes in this industry, we require an account
-              to access product information.
-            </p>
-            <p className="max-w-md mx-auto mt-3 text-center text-xs text-[var(--primary)]/45 leading-relaxed">
+            <p className="max-w-md mx-auto mt-6 text-center text-xs text-[var(--primary)]/45 leading-relaxed">
               Materials are supplied strictly for laboratory research and
               non-human use. You must be 21 or older to create an account.
             </p>
