@@ -8,6 +8,7 @@ import { LegalLinks } from "@/app/components/LegalPage";
 import { PowerCutAddonOffer } from "@/app/components/sale/PowerCutAddonOffer";
 import { getSaleStatus } from "@/app/lib/salePhaseServer";
 import { RetaShipNote } from "@/app/components/reta/RetaPreorderBadge";
+import { InboxNotice } from "@/app/components/InboxNotice";
 import { RETA_SHIP_DATE, isRetaPreorder } from "@/app/lib/retaPreorder";
 import {
   fetchCheckoutContact,
@@ -87,6 +88,9 @@ export default async function ThankYouPage({
                   Your POWER CUT&trade; kit ships {RETA_SHIP_DATE}. You&rsquo;ll get tracking when it leaves the lab.
                 </RetaShipNote>
               )}
+
+              {/* The two emails to expect, and to check spam */}
+              <InboxNotice email={contact?.email} className="mt-6 animate-fade-in-up stagger-2" />
 
               {/* Hero Image */}
               <div className="mt-10 relative flex items-center justify-center animate-drop-in">

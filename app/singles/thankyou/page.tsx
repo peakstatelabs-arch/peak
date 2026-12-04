@@ -16,6 +16,7 @@ import {
   phoneLast4,
 } from "@/app/lib/smsOptIn";
 import { RetaPreorderBadge, RetaShipNote } from "@/app/components/reta/RetaPreorderBadge";
+import { InboxNotice } from "@/app/components/InboxNotice";
 import {
   RETA_SHIP_DATE,
   isRetaPreorder,
@@ -261,15 +262,8 @@ export default async function SinglesThankYouPage({
                 </RetaShipNote>
               )}
 
-              {order?.email && (
-                <p className="mt-4 text-sm text-[var(--primary)]/60 animate-fade-in-up stagger-2">
-                  A confirmation has been sent to{" "}
-                  <span className="font-semibold text-[var(--primary)]/80">
-                    {order.email}
-                  </span>
-                  . Tracking will follow when your order ships.
-                </p>
-              )}
+              {/* The two emails to expect, and to check spam */}
+              <InboxNotice email={order?.email} className="mt-6 animate-fade-in-up stagger-2" />
             </div>
           </Container>
         </Section>
