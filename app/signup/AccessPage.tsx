@@ -105,7 +105,8 @@ export async function AccessPage({ variant }: { variant: "signup" | "research" }
                     Why we ask
                   </span>
                   Due to regulatory changes in this industry, we require an
-                  account to access product information.
+                  account to access product information, including pricing
+                  and lab results.
                 </p>
               </div>
             )}
