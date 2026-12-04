@@ -10,7 +10,7 @@ import { SIGNUP_FORM_ID, ScrollToForm } from "./ScrollToForm";
  * The account page shared by /signup and /research-access ("design A"):
  * the Sep 13 "research access required" pitch with April's simplicity.
  * Sells ACCESS (pricing, COAs, purity docs), not a discount; the 10% member
- * code is revealed only after signing up. Review badge without quotes.
+ * code is revealed only after signing up.
  *
  * /research-access also lets visitors continue to the shop without an account.
  */
@@ -84,19 +84,6 @@ export async function AccessPage({ variant }: { variant: "signup" | "research" }
                   </p>
                 </>
               )}
-
-              {/* Review badge — rating only, no quotes, no link */}
-              <div className="mt-5 flex justify-center">
-                <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-white/70 px-4 py-2 text-sm shadow-sm">
-                  <span className="tracking-[0.1em] text-amber-400" aria-hidden="true">
-                    ★★★★★
-                  </span>
-                  <span className="font-bold text-[var(--primary)]">4.9</span>
-                  <span className="text-[var(--primary)]/40" aria-hidden="true">·</span>
-                  <span className="font-semibold text-[var(--primary)]/75">70+ verified reviews</span>
-                  <span className="sr-only">Rated 4.9 out of 5 from 70+ verified reviews</span>
-                </div>
-              </div>
             </div>
 
             {/* The form, right away */}
