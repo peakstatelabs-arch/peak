@@ -21,7 +21,7 @@ export async function AccessPage({ variant }: { variant: "signup" | "research" }
   const logo = (
     <>
       <img src="/logo.png" alt="Peak State Labs Logo" className="h-7 w-7 rounded-lg" />
-      <span className="hidden sm:inline">{siteCopy.brand.name}</span>
+      <span>{siteCopy.brand.name}</span>
     </>
   );
 
