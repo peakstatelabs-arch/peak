@@ -233,13 +233,20 @@ export function BlackFridayExperience({
                     { v: "4+ vials", p: "40%" },
                   ]
               ).map((t) => (
+                // Label · big number · small "OFF": one clean stack that fits
+                // any phone width or text size.
                 <div
                   key={t.v}
-                  className="rounded-2xl border border-white/10 bg-white/5 px-3 py-4 text-center"
+                  className="flex flex-col items-center justify-center rounded-2xl border border-white/10 bg-white/5 px-2 py-4 text-center"
                 >
-                  <p className="text-xs font-bold uppercase tracking-wider text-white/60">{t.v}</p>
-                  <p className="mt-1 text-3xl font-black text-[var(--accent)]">
-                    {t.p} <span className="text-base font-extrabold">off</span>
+                  <p className="whitespace-nowrap text-[11px] sm:text-xs font-bold uppercase tracking-wider text-white/60">
+                    {t.v}
+                  </p>
+                  <p className="mt-1.5 text-3xl sm:text-4xl font-black leading-none tabular-nums text-[var(--accent)]">
+                    {t.p}
+                  </p>
+                  <p className="mt-1 text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.2em] text-[var(--accent)]/80">
+                    off
                   </p>
                 </div>
               ))}
@@ -247,22 +254,15 @@ export function BlackFridayExperience({
                 href={everyday ? "/getpowercut?tier=1" : "/powercutsale?tier=1"}
                 className={`rounded-2xl bg-[var(--accent)] px-3 py-4 text-center text-[#0b0f1a] transition-transform hover:scale-[1.02] ${everyday ? "col-span-3" : "col-span-2 sm:col-span-4"}`}
               >
-                <p className="text-xs font-extrabold uppercase tracking-wider">POWER CUT&trade;</p>
-                <p className="mt-1 text-3xl font-black">
-                  {everyday ? (
-                    <>
-                      <span className="text-base font-extrabold">Save up to </span>
-                      {pcBestPct}%
-                    </>
-                  ) : (
-                    <>
-                      <span className="text-base font-extrabold">Up to </span>60%{" "}
-                      <span className="text-base font-extrabold">off</span>
-                    </>
-                  )}
+                {/* Same stack as the tiles: label · big number · small line */}
+                <p className="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider">
+                  POWER CUT&trade; · {everyday ? "save up to" : "up to"}
                 </p>
-                <p className="text-[11px] font-bold">
-                  {everyday ? "vs. buying the vials separately →" : "See the deal →"}
+                <p className="mt-1.5 text-3xl sm:text-4xl font-black leading-none tabular-nums">
+                  {everyday ? pcBestPct : 60}%
+                </p>
+                <p className="mt-1.5 text-xs font-bold">
+                  {everyday ? "vs. buying the vials separately →" : "off · See the deal →"}
                 </p>
               </a>
             </div>
