@@ -8,7 +8,7 @@ import { TrackedLink } from "@/app/components/TrackedLink";
 import { useSaleStatus, type SaleStatus } from "@/app/lib/useSaleStatus";
 import { SALE_NAME } from "@/app/lib/sale";
 import { useWelcomeDestination } from "@/app/lib/welcomeExperiment";
-import { MEMBER_DISCOUNT_CODE } from "@/app/research-access/constants";
+import { MEMBER_DISCOUNT_CODE, SHOP_URL } from "@/app/research-access/constants";
 
 type Method = "create" | "signin";
 
@@ -44,12 +44,29 @@ function track(event: string, props?: Record<string, string>) {
 }
 
 /**
- * /signup form: like /research-access but with no way to skip to the
- * catalog — creating an account (or signing in) is the only path forward.
- * Create-account first, with a small "Already a member? Sign in" link.
+ * The account form for /signup and /research-access (identical design).
+ * Create-account first, with a small "Already have access? Sign in" link
+ * under the button. The page sells access; the 10% member code is a bonus
+ * revealed only after signing up.
+ *
+ * /signup: creating an account (or signing in) is the only path forward.
+ * /research-access (`allowSkip`): visitors can also continue to the shop.
+ * Each page keeps its own PostHog event names (`events` prefix).
  */
-export function SignupForm({ initialSale }: { initialSale?: SaleStatus }) {
+export function SignupForm({
+  initialSale,
+  events = "signup_page",
+  allowSkip = false,
+}: {
+  initialSale?: SaleStatus;
+  /** PostHog event prefix: "signup_page" or "research_access". */
+  events?: "signup_page" | "research_access";
+  /** Offer "Continue to the shop" (research-access). */
+  allowSkip?: boolean;
+}) {
   const sale = useSaleStatus(initialSale);
+  const ev = (name: string) => `${events}_${name}`;
+  const skipHref = sale.live ? "/blackfriday" : SHOP_URL;
   const [view, setView] = useState<Method>("create");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -109,7 +126,7 @@ export function SignupForm({ initialSale }: { initialSale?: SaleStatus }) {
   function handleFieldFocus() {
     if (startedRef.current) return;
     startedRef.current = true;
-    track("signup_page_started");
+    track(ev("started"));
   }
 
   function switchView(next: Method) {
@@ -121,7 +138,7 @@ export function SignupForm({ initialSale }: { initialSale?: SaleStatus }) {
     try {
       await navigator.clipboard.writeText(MEMBER_DISCOUNT_CODE);
       setCopied(true);
-      track("signup_page_code_copied", { method: unlocked ?? "unknown" });
+      track(ev("code_copied"), { method: unlocked ?? "unknown" });
     } catch {
       // Clipboard unavailable (e.g. older browsers) — the code stays visible.
     }
@@ -132,7 +149,7 @@ export function SignupForm({ initialSale }: { initialSale?: SaleStatus }) {
     const method = view;
 
     if (!name.trim() || !email.trim()) {
-      track("signup_page_blocked", { method, reason: "missing_fields" });
+      track(ev("blocked"), { method, reason: "missing_fields" });
       setError(
         method === "signin"
           ? "Please enter your name and email to sign in."
@@ -141,7 +158,7 @@ export function SignupForm({ initialSale }: { initialSale?: SaleStatus }) {
       return;
     }
     if (!agreed) {
-      track("signup_page_blocked", { method, reason: "terms_unchecked" });
+      track(ev("blocked"), { method, reason: "terms_unchecked" });
       setError("You must agree to the research-only terms to continue.");
       return;
     }
@@ -160,7 +177,7 @@ export function SignupForm({ initialSale }: { initialSale?: SaleStatus }) {
     } catch (err) {
       console.error("PostHog identify failed:", err);
     }
-    track("signup_page_signup", { method });
+    track(ev("signup"), { method });
 
     // Same API + payload as /research-access (no source, so it's tagged
     // "research-access-form") — the "account created" Zaps fire identically.
@@ -230,7 +247,7 @@ export function SignupForm({ initialSale }: { initialSale?: SaleStatus }) {
           You&rsquo;re in!
         </h2>
         <p className="mt-2 text-sm text-[var(--primary)]/70">
-          Here&rsquo;s your 10% member discount code:
+          Here&rsquo;s a bonus — your 10% member discount code:
         </p>
 
         <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl border-2 border-dashed border-[var(--accent)] bg-[var(--muted)] py-3 pl-5 pr-3">
@@ -255,7 +272,7 @@ export function SignupForm({ initialSale }: { initialSale?: SaleStatus }) {
 
         <TrackedLink
           href={continueHref}
-          event="signup_page_continue"
+          event={ev("continue")}
           eventProperties={{ method: unlocked, welcome_variant: welcomeVariant }}
           className="btn-primary mt-6 inline-flex w-full h-14 items-center justify-center rounded-2xl px-6 text-lg font-semibold"
         >
@@ -265,7 +282,30 @@ export function SignupForm({ initialSale }: { initialSale?: SaleStatus }) {
     );
   }
 
+  const skipLink = (placement: "top" | "bottom") => (
+    <TrackedLink
+      href={skipHref}
+      event={ev("skip")}
+      eventProperties={{ placement }}
+      className={
+        placement === "top"
+          ? "whitespace-nowrap font-bold text-[var(--primary)] underline underline-offset-2"
+          : "mt-4 flex w-full min-h-14 items-center justify-center gap-2 rounded-2xl border-2 border-[var(--primary)] bg-white px-4 py-3 text-base sm:text-lg font-semibold text-[var(--primary)] shadow-sm transition-colors hover:bg-[var(--muted)]"
+      }
+    >
+      Continue to the shop <span aria-hidden="true">→</span>
+    </TrackedLink>
+  );
+
   return (
+    <div>
+      {/* research-access, phones only: the bottom skip button sits below the
+          fold under the form, so offer the way out up top too. */}
+      {allowSkip && (
+        <p className="-mt-2 mb-5 text-center text-sm text-[var(--primary)]/70 sm:hidden">
+          Just browsing? {skipLink("top")}
+        </p>
+      )}
     <div ref={cardRef} className={cardClass}>
       {view === "create" ? (
         /* Social proof */
@@ -296,7 +336,7 @@ export function SignupForm({ initialSale }: { initialSale?: SaleStatus }) {
             Welcome back
           </h2>
           <p className="mt-1 text-sm text-[var(--primary)]/60">
-            Sign in to unlock your 10% member discount.
+            Sign in to continue.
           </p>
         </div>
       )}
@@ -382,14 +422,13 @@ export function SignupForm({ initialSale }: { initialSale?: SaleStatus }) {
             disabled={submitting}
             className="btn-primary inline-flex w-full min-h-14 items-center justify-center rounded-2xl px-4 py-3 text-base sm:text-lg font-semibold leading-tight disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            {/* Non-breaking spaces keep "Get 10% Off" together on small phones. */}
             {view === "signin"
               ? "Sign in"
               : submitting
                 ? "Creating account..."
                 : sale.live
                   ? "Create Account & Unlock Sale Pricing"
-                  : "Create Account & Get 10% Off"}
+                  : "Create Account"}
           </button>
           {view === "create" && (
             <p className="mt-3 text-center text-xs text-[var(--primary)]/50 leading-relaxed">
@@ -399,7 +438,7 @@ export function SignupForm({ initialSale }: { initialSale?: SaleStatus }) {
         </div>
 
         <p className="text-center text-sm text-[var(--primary)]/70">
-          {view === "signin" ? "New here? " : "Already a member? "}
+          {view === "signin" ? "New here? " : "Already have access? "}
           <button
             type="button"
             onClick={() => switchView(view === "signin" ? "create" : "signin")}
@@ -409,6 +448,10 @@ export function SignupForm({ initialSale }: { initialSale?: SaleStatus }) {
           </button>
         </p>
       </form>
+    </div>
+      {/* research-access: nobody is blocked from the shop. Outlined so it's
+          easy to find but still secondary to the solid button. */}
+      {allowSkip && skipLink("bottom")}
     </div>
   );
 }
