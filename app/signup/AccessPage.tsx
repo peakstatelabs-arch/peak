@@ -86,8 +86,9 @@ export async function AccessPage({ variant }: { variant: "signup" | "research" }
               )}
             </div>
 
-            {/* WHY we ask — above the form, where the decision is made */}
-            {!initialSale.live && (
+            {/* WHY we ask — above the form, where the decision is made.
+                /signup only: /research-access lets visitors skip the account. */}
+            {!initialSale.live && !isResearch && (
               <div className="max-w-md mx-auto mt-6 flex items-start gap-3 rounded-2xl border border-[var(--accent)]/45 bg-[var(--accent)]/10 px-4 py-3.5 text-left">
                 <svg
                   className="mt-0.5 h-5 w-5 flex-shrink-0 text-[var(--accent)]"
