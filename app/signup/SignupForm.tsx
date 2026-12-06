@@ -31,6 +31,25 @@ const subscribeNoop = () => () => {};
 const getServerMemberCount = () => null;
 
 /**
+ * Carry the new member's email (and name) on the "Continue to shop" link as
+ * ?u= / ?n=. If the next page opens in a different browser (e.g. signing up in
+ * TikTok's in-app browser, then landing in Safari), IdentityFromUrl reads them,
+ * remembers the member there too and strips them from the address bar — so
+ * PostHog and the abandoned-cart signals still know who they are.
+ */
+function withIdentity(href: string, email: string, name: string): string {
+  if (!email) return href;
+  try {
+    const url = new URL(href, "https://www.peakstate.shop");
+    url.searchParams.set("u", email);
+    if (name.trim()) url.searchParams.set("n", name.trim());
+    return href.startsWith("/") ? `${url.pathname}${url.search}${url.hash}` : url.toString();
+  } catch {
+    return href;
+  }
+}
+
+/**
  * Fire-and-forget PostHog capture that never breaks the form. Sent instantly
  * (not batched): right after sign-up the page can navigate away, and a
  * batched event would be lost — the funnel's "created account" step.
@@ -271,7 +290,7 @@ export function SignupForm({
         </p>
 
         <TrackedLink
-          href={continueHref}
+          href={withIdentity(continueHref, unlockedEmail, name)}
           event={ev("continue")}
           eventProperties={{ method: unlocked, welcome_variant: welcomeVariant }}
           className="btn-primary mt-6 inline-flex w-full h-14 items-center justify-center rounded-2xl px-6 text-lg font-semibold"

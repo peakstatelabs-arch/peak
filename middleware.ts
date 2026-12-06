@@ -131,7 +131,15 @@ export function middleware(request: NextRequest) {
     if (pathname === "/blackfriday") return to("/findmystack");
     if (pathname === "/powercutsale") return to("/getpowercut");
     if (pathname === "/sale-over") return to("/", false);
-    if (pathname === "/quiz" || pathname === "/welcome") return to("/findmystack?quiz=1", false);
+    if (pathname === "/quiz" || pathname === "/welcome") {
+      // Keep ?u= / ?n= (member identity from sign-up and email links).
+      const keep = new URLSearchParams({ quiz: "1" });
+      for (const k of ["u", "n"]) {
+        const v = request.nextUrl.searchParams.get(k);
+        if (v) keep.set(k, v);
+      }
+      return to(`/findmystack?${keep.toString()}`, false);
+    }
     if (pathname === "/singles") return to("/buildyourstack");
     if (pathname === "/getrecovery") return to("/radiance");
     if (pathname === "/findmystack" || pathname === "/getpowercut") {
