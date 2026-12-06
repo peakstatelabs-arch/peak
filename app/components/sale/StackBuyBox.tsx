@@ -277,7 +277,7 @@ export function StackBuyBox({
                 <span className="text-2xl font-extrabold">{formatUsd(total.price)}</span>
               </span>
             </div>
-            <p className="mt-1 text-right text-xs text-white/70">
+            <p className="mt-1 hidden text-right text-xs text-white/70 sm:block">
               or 4 interest-free payments of{" "}
               <span className="font-bold text-white">{fourPayments(total.price)}</span>
             </p>
@@ -291,6 +291,12 @@ export function StackBuyBox({
                 {nextStepAction(next)} to unlock {next.pct}% off your whole cart.
               </p>
             )}
+            {/* Phones: the payment option as its own note at the bottom */}
+            <p className="mt-3 border-t border-white/10 pt-3 text-xs text-white/70 sm:hidden">
+              or 4 interest-free payments of{" "}
+              <span className="font-bold text-white">{fourPayments(total.price)}</span>{" "}
+              with Klarna or Afterpay
+            </p>
           </div>
 
           <button
