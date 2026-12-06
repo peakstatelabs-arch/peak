@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useCart } from "@/app/singles/cart/CartContext";
 import { CrossSellStrip } from "@/app/singles/cart/CrossSellStrip";
-import { formatUsd } from "@/app/lib/money";
+import { formatUsd, fourPayments } from "@/app/lib/money";
 import { everydayNextStep, nextSaleStep, nextStepAction, pctOff, SALE_NAME } from "@/app/lib/sale";
 import { useSaleStatus, type SaleStatus } from "@/app/lib/useSaleStatus";
 import { pingCartEvent, trackAddToCartInPostHog } from "@/app/lib/trackAddToCart";
@@ -277,6 +277,10 @@ export function StackBuyBox({
                 <span className="text-2xl font-extrabold">{formatUsd(total.price)}</span>
               </span>
             </div>
+            <p className="mt-1 text-right text-xs text-white/70">
+              or 4 interest-free payments of{" "}
+              <span className="font-bold text-white">{fourPayments(total.price)}</span>
+            </p>
             {total.saves > 0 && (
               <p className="mt-1 text-sm font-extrabold text-[var(--accent)]">
                 You save {formatUsd(total.saves)}

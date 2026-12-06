@@ -8,3 +8,17 @@ export function formatUsd(cents: number): string {
     maximumFractionDigits: whole ? 0 : 2,
   }).format(cents / 100);
 }
+
+/**
+ * One of 4 interest-free payments (Klarna / Afterpay at Stripe checkout),
+ * rounded up to the cent so 4 payments always cover the total.
+ */
+export function fourPayments(cents: number): string {
+  const each = Math.ceil(cents / 4);
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(each / 100);
+}

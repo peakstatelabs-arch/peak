@@ -1,6 +1,7 @@
 "use client";
 
 import { useCart, formatUsd } from "@/app/singles/cart/CartContext";
+import { fourPayments } from "@/app/lib/money";
 import { RETA_SHIP_DATE, isRetaPreorder } from "@/app/lib/retaPreorder";
 import { readClientContact } from "@/app/lib/clientContact";
 import { trackAddToCartInPostHog } from "@/app/lib/trackAddToCart";
@@ -193,6 +194,10 @@ export function RetaBundlePicker({ selected, onSelect, initialSale }: Props) {
         </svg>
         Add {tier.vials > 1 ? `${tier.vials} Vials` : "to Cart"} — {formatUsd(discounted)}
       </button>
+      <p className="mt-2 text-center text-xs text-[var(--primary)]/65">
+        or 4 interest-free payments of{" "}
+        <span className="font-bold text-[var(--primary)]">{fourPayments(discounted)}</span>
+      </p>
 
       {isRetaPreorder() && (
         <p className="mt-2 text-center text-xs font-semibold text-[var(--primary)]/75">

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { formatUsd, useCart, type CartLine } from "./CartContext";
+import { fourPayments } from "@/app/lib/money";
 import {
   bulkTierForQty,
   maxSameProductQty,
@@ -283,7 +284,9 @@ export function CartDrawer() {
                   <span className="font-semibold text-[var(--accent-dark)]">
                     {sale.live
                       ? `${SALE_NAME[sale.phase]} sale (${discountPct}% off)`
-                      : `Bulk discount (${discountPct}% off)`}
+                      : everyday
+                        ? `Stack discount (${discountPct}% off)`
+                        : `Bulk discount (${discountPct}% off)`}
                   </span>
                   <span className="font-bold text-[var(--accent-dark)]">
                     −{formatUsd(discountCents)}
@@ -308,6 +311,13 @@ export function CartDrawer() {
                 </span>
               </div>
             )}
+            <p className="-mt-1 text-right text-xs text-[var(--primary)]/65">
+              or 4 interest-free payments of{" "}
+              <span className="font-bold text-[var(--primary)]">
+                {fourPayments(estimatedTotalCents)}
+              </span>{" "}
+              with Klarna or Afterpay
+            </p>
             <p className="hidden sm:block text-xs text-[var(--primary)]/55">
               {sale.live && discountCents > 0
                 ? "Sale pricing applies automatically and can\u2019t be combined with other codes. Shipping and taxes calculated at checkout."

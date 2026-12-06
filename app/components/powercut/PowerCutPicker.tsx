@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import posthog from "posthog-js";
-import { formatUsd } from "@/app/lib/money";
+import { formatUsd, fourPayments } from "@/app/lib/money";
 import {
   POWERCUT_SALE,
   SALE_NAME,
@@ -203,6 +203,10 @@ export function PowerCutPicker({
             ? `You save ${formatUsd(p.saved)} (${p.pct}%) vs. buying separately`
             : `You save ${formatUsd(p.saved)} (${p.pct}% off) · ${SALE_NAME[sale.phase]} price`}
         </p>
+        <p className="mt-2 text-sm text-white/70">
+          or 4 interest-free payments of{" "}
+          <span className="font-bold text-white">{fourPayments(p.price)}</span>
+        </p>
         <div className="mt-5">
           <ClaimButton tier={main} live={sale.live} everyday={everyday} big />
         </div>
@@ -277,6 +281,10 @@ export function PowerCutPicker({
                     <span className="font-extrabold text-emerald-300">
                       You save {formatUsd(op.saved)} ({op.pct}% off)
                     </span>
+                  </p>
+                  <p className="mt-1 text-sm text-white/70">
+                    or 4 interest-free payments of{" "}
+                    <span className="font-bold text-white">{fourPayments(op.price)}</span>
                   </p>
                   <div className="mt-4">
                     <ClaimButton tier={t} live={sale.live} everyday={everyday} />
