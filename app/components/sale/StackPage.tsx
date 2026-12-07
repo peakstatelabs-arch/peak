@@ -169,11 +169,11 @@ export async function StackPage({
                     )}
                   </div>
                 </div>
-                <div className="relative mx-auto w-full max-w-[320px] sm:max-w-md">
+                <div className="relative mx-auto w-full max-w-[360px] sm:max-w-lg">
                   <img
                     src={heroImage}
                     alt={`${stack.name} stack — ${stack.items.map((i) => SHORT_NAME[i]).join(", ")}`}
-                    className="relative w-full drop-shadow-2xl"
+                    className="relative mx-auto max-h-[360px] w-auto max-w-full object-contain drop-shadow-2xl sm:max-h-[480px]"
                   />
                   <div className="absolute inset-0 -z-0 rounded-full bg-[var(--accent)]/20 blur-3xl" />
                 </div>

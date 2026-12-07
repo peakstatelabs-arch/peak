@@ -24,6 +24,16 @@ import {
 } from "@/app/lib/bfStacks";
 import { useMembersGate } from "./MembersGate";
 
+/** Short product names for the "Add SHRED + …" button (real product names). */
+const CTA_NAME: Record<string, string> = {
+  retatrutide: "Retatrutide",
+  "cjc-ipamorelin": "CJC/IPA",
+  "bpc-tb500": "BPC/TB",
+  "ghk-cu": "GHK-Cu",
+  kpv: "KPV",
+  nad: "NAD+",
+};
+
 export function StackBuyBox({
   slug,
   initialSets,
@@ -251,10 +261,12 @@ export function StackBuyBox({
                 </span>
                 <span className="mt-2.5 block rounded-xl bg-white px-3 py-2 text-sm text-[var(--primary)]">
                   Normally <span className="line-through">{formatUsd(addonFull)}</span> — adds just{" "}
-                  <span className="font-extrabold text-emerald-700">{formatUsd(addsCents)}</span> to your stack
+                  <span className="font-extrabold text-[var(--accent)]">{formatUsd(addsCents)}</span> to your stack
                   {withExtra.pct > without.pct && (
-                    <span className="block text-xs font-semibold text-emerald-700">
-                      It also bumps your whole order from {without.pct}% to {withExtra.pct}% off.
+                    <span className="block text-xs font-semibold text-[var(--accent)]">
+                      {without.pct === 0
+                        ? `It also unlocks ${withExtra.pct}% off your whole order.`
+                        : `It also bumps your whole order from ${without.pct}% to ${withExtra.pct}% off.`}
                     </span>
                   )}
                 </span>
@@ -301,7 +313,7 @@ export function StackBuyBox({
             className="mt-4 w-full buy-cta inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--primary)] text-white text-base font-bold py-4 px-6 hover:bg-[var(--primary)]/90 transition-colors"
           >
             Add {stack.name}
-            {withAddon && addon && extra.length > 0 ? ` + ${ADDONS[addon].tag}` : ""} ·{" "}
+            {withAddon && extra.length > 0 ? ` + ${extra.map((e) => CTA_NAME[e]).join(" + ")}` : ""} ·{" "}
             {total.vials} vial{total.vials === 1 ? "" : "s"} — {formatUsd(total.price)}
           </button>
           <p className="mt-2 text-center text-xs font-semibold text-[var(--accent-dark)]">
