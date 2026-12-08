@@ -29,7 +29,21 @@ export function LabProof({
         </h2>
         <p className="mt-4 text-white/70">{intro}</p>
       </div>
-      <ul className="mx-auto mt-8 max-w-xl space-y-3">
+      <LabReportList slugs={slugs} className="mt-8" />
+    </section>
+  );
+}
+
+/** The PASS tiles on their own (also used on the home page). */
+export function LabReportList({
+  slugs = ["retatrutide", "cjc-ipamorelin", "bpc-tb500", "nad", "ghk-cu", "kpv"],
+  className = "",
+}: {
+  slugs?: ProductSlug[];
+  className?: string;
+}) {
+  return (
+      <ul className={`mx-auto max-w-xl space-y-3 text-left ${className}`}>
         {slugs.map((slug) => {
           const r = LAB[slug];
           return (
@@ -59,6 +73,5 @@ export function LabProof({
           );
         })}
       </ul>
-    </section>
   );
 }
