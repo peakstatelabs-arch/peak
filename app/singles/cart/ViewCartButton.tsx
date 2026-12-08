@@ -5,8 +5,11 @@ import { useCart } from "./CartContext";
 
 export function ViewCartButton({
   variant = "header",
+  hideWhenEmpty = false,
 }: {
   variant?: "header" | "inline";
+  /** Only show once the cart has items (e.g. the POWER CUT home page). */
+  hideWhenEmpty?: boolean;
 }) {
   const { itemCount, hydrated, openCart } = useCart();
 
@@ -31,6 +34,8 @@ export function ViewCartButton({
     variant === "header"
       ? "bg-[var(--primary)] text-white text-sm py-2 px-3 sm:px-4 hover:bg-[var(--primary)]/90"
       : "bg-[var(--primary)] text-white text-base py-3 px-6 hover:bg-[var(--primary)]/90";
+
+  if (hideWhenEmpty && (!hydrated || itemCount === 0)) return null;
 
   return (
     <button

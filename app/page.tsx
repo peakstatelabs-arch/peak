@@ -3,6 +3,9 @@ import { Section } from "@/app/components/Section";
 import { LogoMenu } from "@/app/components/sale/LogoMenu";
 import { CountdownTimer } from "@/app/components/CountdownTimer";
 import { PricingCard } from "@/app/components/PricingCard";
+import { CartProvider } from "@/app/singles/cart/CartContext";
+import { CartDrawer } from "@/app/singles/cart/CartDrawer";
+import { ViewCartButton } from "@/app/singles/cart/ViewCartButton";
 import { RetaPreorderBadge } from "@/app/components/reta/RetaPreorderBadge";
 import { RETA_SHIPS_AT_MS, RETA_SHIP_DATE, isRetaPreorder } from "@/app/lib/retaPreorder";
 import { BenefitsGrid } from "@/app/components/BenefitsGrid";
@@ -44,6 +47,7 @@ export default async function Home() {
     ? POWERCUT_SALE.single.saleCents
     : cmp.priceCents;
   return (
+    <CartProvider>
     <div
       id="top"
       className={`min-h-screen bg-white text-[var(--primary)] ${initialSale.live || everyday ? "bf-dark" : ""}`}
@@ -112,6 +116,9 @@ export default async function Home() {
                 </span>
               </a>
             )}
+            {/* Cart — only when it has items, so shoppers who come back here
+                (e.g. with Back) can still reach what they added */}
+            <ViewCartButton variant="header" hideWhenEmpty />
             {!initialSale.live && !everyday && (
               <a
                 href={siteCopy.brand.primaryCtaHref}
@@ -776,6 +783,8 @@ export default async function Home() {
           </div>
         </Container>
       </footer>
+    <CartDrawer />
     </div>
+    </CartProvider>
   );
 }
