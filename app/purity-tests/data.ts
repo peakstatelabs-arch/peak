@@ -13,8 +13,8 @@ export const PURITY_TESTS: Record<string, PurityTest> = {
     amount: "20mg",
     title: "Retatrutide 20mg Lab Report",
     images: [
-      "/RETA NEW1.png",
-      "/RETA NEW2.png",
+      "/Reta Lab Report 4 Page 1.png",
+      "/Reta Lab Report 4 Page 2.png",
     ],
   },
   "cjc-ipa": {
