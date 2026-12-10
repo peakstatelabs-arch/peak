@@ -142,6 +142,19 @@ export function middleware(request: NextRequest) {
     }
     if (pathname === "/singles") return to("/buildyourstack");
     if (pathname === "/getrecovery") return to("/radiance");
+    // peakstate.shop/home → the regular (POWER CUT™) home page, no quiz page,
+    // and remembered for 30 days so later links to "/" skip it too.
+    if (pathname === "/home") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/";
+      const res = NextResponse.rewrite(url);
+      res.cookies.set(REGULAR_SITE_COOKIE, "1", {
+        path: "/",
+        sameSite: "lax",
+        maxAge: 60 * 60 * 24 * 30,
+      });
+      return res;
+    }
     if (pathname === "/findmystack" || pathname === "/getpowercut") {
       const url = request.nextUrl.clone();
       url.pathname = pathname === "/findmystack" ? "/blackfriday" : "/powercutsale";
