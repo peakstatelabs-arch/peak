@@ -207,8 +207,17 @@ export function MemberSignupModal({
             </div>
 
             <p className="mt-3 text-xs text-[var(--primary)]/60 leading-relaxed">
-              Enter it at checkout for 10% off your order.
-              {signedUpVia === "create" && <> We&rsquo;ve also sent it to {email.trim().toLowerCase()}.</>}
+              {/* New accounts get the code by email too: nudge them to rescue it from junk. */}
+              {signedUpVia === "create" ? (
+                <>
+                  We&rsquo;ve also sent it to{" "}
+              <span className="font-semibold text-[var(--primary)]/85">{email.trim().toLowerCase()}</span>.
+              Not in your inbox? <span className="font-semibold text-[var(--primary)]/85">Check Junk</span> and
+              mark us <span className="font-semibold text-[var(--primary)]/85">Not spam</span>.
+                </>
+              ) : (
+                "Enter it at checkout for 10% off your order."
+              )}
             </p>
 
             <button
