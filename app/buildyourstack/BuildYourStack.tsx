@@ -113,7 +113,8 @@ export function BuildYourStack({ initialSale }: { initialSale: SaleStatus }) {
             return (
               <div
                 key={slug}
-                className={`flex flex-col rounded-3xl border-2 bg-white p-5 transition-colors ${
+                id={`vial-${slug}`}
+                className={`scroll-mt-28 flex flex-col rounded-3xl border-2 bg-white p-5 transition-colors ${
                   qty > 0 ? "border-[var(--primary)]" : "border-[var(--border)]"
                 }`}
               >

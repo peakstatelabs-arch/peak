@@ -185,7 +185,8 @@ export function FloatingCTA() {
             : "opacity-100 translate-y-0"
         }`}
         style={{
-          bottom: "max(0.75rem, env(safe-area-inset-bottom))",
+          // Lifted above page sticky bars (e.g. the Learn More buy bar) via this var.
+          bottom: "calc(max(0.75rem, env(safe-area-inset-bottom)) + var(--sticky-cta-offset, 0px))",
         }}
       >
         {/* Nudge tooltip */}

@@ -1,5 +1,8 @@
 import { LogoMenu } from "@/app/components/sale/LogoMenu";
 import type { Metadata } from "next";
+import { TrackedLink } from "@/app/components/TrackedLink";
+import { LearnBuyButtons, LearnBuyCard, POWERCUT_HREF } from "@/app/components/learn/LearnBuyCtas";
+import { LearnStickyBar } from "@/app/components/learn/LearnStickyBar";
 import { Container } from "@/app/components/Container";
 import { Section } from "@/app/components/Section";
 import { siteCopy } from "@/content/siteCopy";
@@ -60,12 +63,14 @@ export default function CjcBlendPage() {
               FAQ
             </a>
           </nav>
-          <a
-            href="/#pricing"
-            className="btn-primary inline-flex h-10 items-center justify-center rounded-xl px-5 text-sm font-semibold"
+          <TrackedLink
+            href={POWERCUT_HREF}
+            event="learn_page_buy_click"
+            eventProperties={{ product: "cjc", button: "powercut", placement: "header" }}
+            className="btn-primary inline-flex h-10 items-center justify-center whitespace-nowrap rounded-xl px-4 sm:px-5 text-sm font-semibold"
           >
-            Shop the Stack
-          </a>
+            Shop POWER CUT<span className="text-[0.6em] align-super">™</span>
+          </TrackedLink>
         </Container>
       </header>
 
@@ -98,18 +103,13 @@ export default function CjcBlendPage() {
                   or ACTH.
                 </p>
 
-                <div className="mt-8 flex flex-col sm:flex-row gap-3">
-                  <a
-                    href="/#calculator"
-                    className="btn-primary inline-flex h-12 items-center justify-center rounded-2xl px-6 text-base font-semibold"
-                  >
-                    See the POWER CUT Stack
-                  </a>
+                <div id="learn-hero-ctas" className="mt-8">
+                  <LearnBuyButtons product="cjc" placement="hero" />
                   <a
                     href="#overview"
-                    className="inline-flex h-12 items-center justify-center rounded-2xl border-2 border-[var(--border)] bg-white px-6 text-base font-semibold text-[var(--primary)] transition-all hover:border-[var(--accent)] hover:bg-[var(--muted)]"
+                    className="mt-4 inline-block text-sm font-semibold text-[var(--primary)]/70 underline-offset-4 hover:underline"
                   >
-                    Read the Overview
+                    Or read the overview ↓
                   </a>
                 </div>
 
@@ -435,6 +435,13 @@ export default function CjcBlendPage() {
           </Container>
         </Section>
 
+        {/* Buy options — placed before (never inside) the dosing section */}
+        <section className="bg-white pb-16 sm:pb-24">
+          <Container>
+            <LearnBuyCard product="cjc" />
+          </Container>
+        </section>
+
         {/* Dosing */}
         <Section id="dosing" className="bg-[var(--muted)]">
           <Container>
@@ -660,7 +667,7 @@ export default function CjcBlendPage() {
         </Section>
 
         {/* Final CTA back to main site */}
-        <Section className="bg-gradient-to-br from-[var(--primary)] to-[var(--primary-light)] text-white">
+        <Section id="learn-bottom-ctas" className="bg-gradient-to-br from-[var(--primary)] to-[var(--primary-light)] text-white">
           <Container>
             <div className="max-w-3xl mx-auto text-center">
               <div className="inline-flex items-center gap-2 rounded-full border border-[var(--accent)]/40 bg-[var(--accent)]/15 px-4 py-2 text-sm font-bold tracking-wider text-[var(--accent)]">
@@ -677,24 +684,12 @@ export default function CjcBlendPage() {
                 coordinated stack — with full third-party purity testing on
                 every batch.
               </p>
-              <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
-                <a
-                  href="/#pricing"
-                  className="btn-accent inline-flex h-14 items-center justify-center rounded-2xl px-8 text-lg font-semibold"
-                >
-                  Shop the Stack
-                </a>
-                <a
-                  href="/"
-                  className="inline-flex h-14 items-center justify-center rounded-2xl border-2 border-white/30 bg-white/5 px-8 text-lg font-semibold text-white transition-all hover:bg-white/10"
-                >
-                  Learn More on Peak State
-                </a>
-              </div>
+              <LearnBuyButtons product="cjc" placement="bottom" dark className="mt-8 justify-center" />
             </div>
           </Container>
         </Section>
       </main>
+      <LearnStickyBar product="cjc" />
 
       {/* Footer — links back to main site */}
       <footer className="bg-[var(--primary)] text-white">
