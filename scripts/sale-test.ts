@@ -28,14 +28,19 @@ class FakeStripe {
         return { id: "cs_test", url: "https://checkout.test/cs_test" };
       },
       // POWER CUT sessions: "cs_paid…" are paid, anything else isn't.
+      // A number in the id = when it was paid (ms); "x2"/"x3" = tier;
+      // "kitN" = a POWER CUT built in the singles cart.
       retrieve: async (id: string) => ({
         id,
+        created: Math.floor(Number(id.match(/\d{13}/)?.[0] ?? Date.now()) / 1000) - 3600,
+        payment_intent: { latest_charge: { created: Math.floor(Number(id.match(/\d{13}/)?.[0] ?? Date.now()) / 1000) } },
+        amount_subtotal: id.includes("x3") ? 125900 : id.includes("x2") ? 101900 : 59900,
+        metadata: id.includes("kit") ? { powercut_kits: id.match(/kit(\d)/)![1] } : {},
         payment_status: id.startsWith("cs_paid") ? "paid" : "unpaid",
         status: id.startsWith("cs_paid") ? "complete" : "open",
         customer_details: { email: "buyer@example.com", phone: "+15555550100", name: "Test Buyer" },
         collected_information: null,
         customer: null,
-        payment_intent: null,
         amount_total: 44900,
         currency: "usd",
       }),
@@ -113,7 +118,7 @@ async function checkout(items: Item[], nowIso: string, opts: { cookie?: string; 
 function drawerTotal(items: Item[], nowIso: string, phase?: string) {
   const lines = items.map(([priceId, quantity]) => ({ priceId, quantity, unitPriceCents: LIST[priceId] }));
   const ph = (phase ?? sale.salePhaseAt(T(nowIso))) as any;
-  return sale.priceCart(lines, sale.isSaleLive(ph), false, sale.isEverydaySite(ph)).totalCents;
+  return sale.priceCart(lines, sale.isSaleLive(ph), sale.isEverydaySite(ph)).totalCents;
 }
 
 let passed = 0;
@@ -207,17 +212,60 @@ await t("fixed-price stack lines stay outside the ladder", async () => {
   assert.deepEqual(r.coupon.applies_to.products, [PRODUCT(CJC)]);
 });
 
-await t("POWER CUT add-on: verified paid session → 40%, email prefilled", async () => {
-  let r = await checkout([[GHK, 1]], BF, { pc: "cs_paid_123" });
-  assert.equal(r.coupon.percent_off, 40);
-  assert.equal(r.total, 5100);
-  assert.equal(r.params.customer_email, "buyer@example.com");
-  r = await checkout([[GHK, 1]], BF, { pc: "cs_unpaid_123" });
-  assert.equal(r.coupon.percent_off, 20); // normal ladder, no add-on bonus
-  assert.equal(r.params.customer_email, undefined);
-  // After the sale the add-on gets the top everyday tier (20%).
-  r = await checkout([[GHK, 1]], AFTER, { pc: "cs_paid_123" });
-  assert.deepEqual(r.params.discounts, [{ coupon: "BULK20" }]);
+await t("POWER CUT add-on: 40% for 24h from payment, then 20%; products, limits and order enforced", async () => {
+  const H = 3600e3;
+  const now = T(AFTER);
+  const paid = (agoMs: number, extra = "") => `cs_paid_${extra}_${now - agoMs}`;
+  const post = async (items: Item[], pc: string, more: object = {}) => {
+    calls.length = 0;
+    const res = await at(AFTER, () => POST(new NextRequest("http://localhost/api/create-checkout-session", {
+      method: "POST",
+      body: JSON.stringify({ items: items.map(([priceId, quantity]) => ({ priceId, quantity })), powerCutSessionId: pc, ...more }),
+    })));
+    const s = calls.find((c) => c.fn === "sessions.create")?.params;
+    const c = calls.find((x) => x.fn === "coupons.create")?.params;
+    return { status: res.status, body: await res.json(), s, c };
+  };
+  const all = (n: number): Item[] => [[GHK, n], [NAD, n], [KPV, n]];
+  let r = await post(all(1), paid(H), { expectedPct: 40 });
+  assert.equal(r.status, 200);
+  assert.equal(r.c.percent_off, 40);
+  assert.ok(r.c.name.length <= 40);
+  assert.equal(r.s.customer_email, "buyer@example.com");
+  assert.equal(r.s.allow_promotion_codes, undefined);
+  assert.equal(r.s.expires_at, Math.floor((now + 23 * H) / 1000)); // closes with the offer
+  assert.match(r.s.cancel_url, /\/thankyou\?session_id=cs_paid/);
+  assert.equal(r.s.metadata.powercut_addon, "true");
+  assert.equal(r.s.metadata.powercut_kits, undefined); // can't unlock another offer
+  // Last minute: still 40%, ~30 minutes to pay.
+  r = await post(all(1), paid(24 * H - 60e3), { expectedPct: 40 });
+  assert.equal(r.c.percent_off, 40);
+  assert.equal(r.s.expires_at, Math.floor(now / 1000) + 31 * 60);
+  // Ended: a stale page is told, never charged more than it showed; then 20%.
+  r = await post(all(1), paid(24 * H), { expectedPct: 40 });
+  assert.equal(r.status, 409);
+  assert.equal(r.body.offerEnded, true);
+  assert.equal(r.s, undefined);
+  r = await post(all(1), paid(24 * H), { expectedPct: 20 });
+  assert.equal(r.c.percent_off, 20);
+  // 2 of each per cycle.
+  assert.equal((await post(all(2), paid(H))).status, 200);
+  assert.equal((await post(all(3), paid(H))).status, 400);
+  assert.equal((await post([[GHK, 2], [GHK, 1]], paid(H))).status, 400);
+  assert.equal((await post(all(4), paid(H, "x2"))).status, 200);
+  assert.equal((await post(all(5), paid(H, "x2"))).status, 400);
+  assert.equal((await post(all(6), paid(H, "x3"))).status, 200);
+  assert.equal((await post(all(7), paid(H, "x3"))).status, 400);
+  // Nothing that's already in the kit, no unpaid orders.
+  for (const id of [R, CJC, BPC, STACK1]) assert.equal((await post([[id, 1]], paid(H))).status, 400);
+  assert.equal((await post(all(1), "cs_unpaid_1")).status, 409);
+  // Built in the cart (singles account): only orders tagged as a POWER CUT.
+  r = await post(all(4), paid(H, "kit2"), { powerCutSource: "singles" });
+  assert.equal(r.c.percent_off, 40);
+  assert.match(r.s.cancel_url, /\/singles\/thankyou/);
+  assert.equal((await post(all(1), paid(H), { powerCutSource: "singles" })).status, 409);
+  const { pctOff } = sale;
+  assert.deepEqual([1, 2, 4, 6].map((n) => pctOff(28500 * n, 40)), [17100, 34200, 68400, 102600]);
 });
 
 await t("sessions can't be paid long after the sale; ≥30 min, ≤24h", async () => {
@@ -266,10 +314,6 @@ await t("everyday site (preview mode=new): any-mix 10/15/20 via BULK coupons, me
   assert.deepEqual(r.params.discounts, [{ coupon: "BULK15" }]);
   r = await go([[R, 2], [CJC, 2]], 51200); // 4+ → 20%
   assert.deepEqual(r.params.discounts, [{ coupon: "BULK20" }]);
-  // POWER CUT add-on → top everyday tier (20%)
-  r = await checkout([[GHK, 1]], AFTER, { cookie, pc: "cs_paid_123" });
-  assert.deepEqual(r.params.discounts, [{ coupon: "BULK20" }]);
-  assert.equal(r.params.customer_email, "buyer@example.com");
   // Launched: no cookie needed after the sale.
   r = await checkout([[R, 1], [CJC, 1]], AFTER);
   assert.deepEqual(r.params.discounts, [{ coupon: "BULK10" }]);
@@ -281,7 +325,7 @@ await t("build-your-own POWER CUT: exact $599 / $1,019 / $1,259, extras 20% off,
     const r = await checkout(items, AFTER);
     assert.equal(r.total, expected, "stripe total");
     assert.equal(drawerTotal(items, AFTER), expected, "drawer total");
-    const priced = sale.priceCart(items.map(([priceId, quantity]) => ({ priceId, quantity, unitPriceCents: LIST[priceId] })), false, false, true);
+    const priced = sale.priceCart(items.map(([priceId, quantity]) => ({ priceId, quantity, unitPriceCents: LIST[priceId] })), false, true);
     assert.equal(priced.lineCents.reduce((a, b) => a + b, 0), expected, "rows add up");
     assert.equal(r.params.metadata?.powercut_kits, kits ? String(kits) : undefined);
     if (kits) {
@@ -316,7 +360,7 @@ await t("build-your-own POWER CUT nudges", async () => {
     kit.nextKitStep(
       items.map(([priceId, quantity]) => ({ priceId, quantity })),
       (id) => LIST[id],
-      (ls) => sale.priceCart(ls, false, false, true).totalCents,
+      (ls) => sale.priceCart(ls, false, true).totalCents,
     );
   let r = n([[R, 2], [CJC, 2], [BPC, 1]])!;
   assert.deepEqual(r, { kits: 1, add: [{ priceId: BPC, quantity: 1 }], addVials: 1, deltaCents: -2900 });

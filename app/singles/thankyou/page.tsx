@@ -8,6 +8,9 @@ import {
   RECOVERY_STACK_PRICE_IDS,
   SINGLES_PRICE_IDS,
 } from "@/app/singles/cart/priceCatalog";
+import { PowerCutAddonOffer } from "@/app/components/sale/PowerCutAddonOffer";
+import { addonEndsAtMs } from "@/app/lib/powerCutAddon";
+import { fetchPowerCutOrder, nowMs } from "@/app/lib/powerCutOrder";
 import { SmsOptIn } from "@/app/components/SmsOptIn";
 import { LegalLinks } from "@/app/components/LegalPage";
 import {
@@ -196,6 +199,8 @@ export default async function SinglesThankYouPage({
       ])
     : [null, null];
   const builtPowerCut = (order?.kits ?? 0) > 0;
+  const powerCutOrder =
+    builtPowerCut && session_id ? await fetchPowerCutOrder(session_id, "singles") : null;
   const firstName = order?.shippingName?.trim().split(/\s+/)[0];
   // Retatrutide is on pre-order: say how this order ships. POWER CUT™ add-on
   // orders (pc=1) go out with the kit, which ships on the Reta date.
@@ -271,6 +276,17 @@ export default async function SinglesThankYouPage({
             </div>
           </Container>
         </Section>
+
+        {/* Built a POWER CUT™ in the cart: same 24-hour add-on offer */}
+        {powerCutOrder && (
+          <PowerCutAddonOffer
+            sessionId={powerCutOrder.sessionId}
+            source={powerCutOrder.source}
+            kits={powerCutOrder.kits}
+            endsAtMs={addonEndsAtMs(powerCutOrder.paidAtMs)}
+            serverNowMs={nowMs()}
+          />
+        )}
 
         {/* SMS support opt-in — only when Stripe has name, email and phone */}
         {isCompleteContact(smsContact) && (

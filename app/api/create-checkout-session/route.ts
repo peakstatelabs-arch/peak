@@ -20,7 +20,14 @@ import {
   salePctForLines,
 } from "@/app/lib/sale";
 import { priceKits } from "@/app/lib/powerCutKit";
-import { fetchCheckoutContact } from "@/app/lib/smsOptIn";
+import {
+  ADDON_PCT,
+  ADDON_PRICE_IDS,
+  addonEndsAtMs,
+  addonLimit,
+  addonPctAt,
+} from "@/app/lib/powerCutAddon";
+import { fetchPowerCutOrder, type PowerCutOrder } from "@/app/lib/powerCutOrder";
 
 export const runtime = "nodejs";
 
@@ -106,7 +113,12 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let body: { items?: CartItemInput[]; powerCutSessionId?: unknown } = {};
+  let body: {
+    items?: CartItemInput[];
+    powerCutSessionId?: unknown;
+    powerCutSource?: unknown;
+    expectedPct?: unknown;
+  } = {};
   try {
     body = (await req.json()) as typeof body;
   } catch {
@@ -154,18 +166,46 @@ export async function POST(req: NextRequest) {
   // Everyday site: the bulk tiers count total vials of any mix.
   const everyday = isEverydaySite(phase);
 
-  // POWER CUT™ add-ons: the buyer's paid POWER CUT checkout (on the Power Cut
-  // Stripe account) unlocks the top sale tier for the add-on vials.
-  let powerCutAddon = false;
-  let prefillEmail: string | undefined;
+  // POWER CUT™ thank-you page add-ons. Everything is re-checked here: the
+  // order is real and paid, only products outside the kit, at most enough for
+  // the cycles bought, and 40% only within 24 hours of payment (then 20%).
+  let addon: { order: PowerCutOrder; pct: number } | null = null;
   const pcSession =
     typeof body.powerCutSessionId === "string" ? body.powerCutSessionId : "";
-  if ((saleLive || everyday) && pcSession) {
-    const contact = await fetchCheckoutContact(pcSession, "powercut");
-    if (contact) {
-      powerCutAddon = true;
-      prefillEmail = contact.email;
+  if (pcSession) {
+    const order = await fetchPowerCutOrder(
+      pcSession,
+      body.powerCutSource === "singles" ? "singles" : "powercut",
+    );
+    if (!order) {
+      return NextResponse.json(
+        { error: "We couldn\u2019t confirm your POWER CUT\u2122 order. Please refresh and try again." },
+        { status: 409 },
+      );
     }
+    const vials = new Map<string, number>();
+    for (const l of cartLines) {
+      vials.set(l.priceId, (vials.get(l.priceId) ?? 0) + l.quantity);
+    }
+    const limit = addonLimit(order.kits);
+    if ([...vials].some(([id, n]) => !ADDON_PRICE_IDS.has(id) || n > limit)) {
+      return NextResponse.json(
+        { error: `This offer covers up to ${limit} each of GHK-Cu, NAD+ and KPV.` },
+        { status: 400 },
+      );
+    }
+    const pct = addonPctAt(order.paidAtMs, nowMs);
+    // Never charge more than the page showed (it ran out while they chose).
+    if (typeof body.expectedPct === "number" && body.expectedPct > pct) {
+      return NextResponse.json(
+        {
+          error: `Your ${body.expectedPct}% offer just ended. You can still add these at ${pct}% off.`,
+          offerEnded: true,
+        },
+        { status: 409 },
+      );
+    }
+    addon = { order, pct };
   }
 
   const baseParams: Stripe.Checkout.SessionCreateParams = {
@@ -177,19 +217,20 @@ export async function POST(req: NextRequest) {
     phone_number_collection: { enabled: true },
     billing_address_collection: "auto",
     // pc=1 lets the thank-you page say add-ons ship with the POWER CUT kit.
-    success_url: `${origin}/singles/thankyou?session_id={CHECKOUT_SESSION_ID}${powerCutAddon ? "&pc=1" : ""}`,
-    cancel_url: `${origin}/singles?checkout=cancelled`,
+    success_url: `${origin}/singles/thankyou?session_id={CHECKOUT_SESSION_ID}${addon ? "&pc=1" : ""}`,
+    // Backing out of an add-on returns to the offer.
+    cancel_url: addon
+      ? `${origin}${addon.order.source === "singles" ? "/singles" : ""}/thankyou?session_id=${addon.order.sessionId}`
+      : `${origin}/singles?checkout=cancelled`,
     automatic_tax: { enabled: false },
-    ...(prefillEmail ? { customer_email: prefillEmail } : {}),
+    ...(addon?.order.email ? { customer_email: addon.order.email } : {}),
   };
 
-  // Quantity that picks the bulk tier: total vials on the everyday site (a
-  // POWER CUT add-on always gets the top tier), else the most of one product.
+  // Quantity that picks the bulk tier: total vials on the everyday site, else
+  // the most of one product.
   const bulkQtyFor = (ls: { quantity: number }[]) =>
     everyday
-      ? powerCutAddon
-        ? 99
-        : ls.reduce((n, l) => n + l.quantity, 0)
+      ? ls.reduce((n, l) => n + l.quantity, 0)
       : maxSameProductQty(ls);
 
   let sessionParams: Stripe.Checkout.SessionCreateParams;
@@ -204,7 +245,43 @@ export async function POST(req: NextRequest) {
     everyday &&
     priceKits(discountable.map((l) => ({ ...l, unitPriceCents: 1 }))) !== null;
 
-  if (hasKit) {
+  if (addon) {
+    // The 40% checkout closes with the offer (Stripe needs at least 30 min).
+    const nowSec = Math.floor(nowMs / 1000);
+    const expiresAt =
+      addon.pct === ADDON_PCT
+        ? Math.max(
+            nowSec + 31 * 60,
+            Math.min(Math.floor(addonEndsAtMs(addon.order.paidAtMs) / 1000), nowSec + 24 * 3600 - 60),
+          )
+        : nowSec + 24 * 3600 - 60;
+    try {
+      const coupon = await stripe.coupons.create({
+        percent_off: addon.pct,
+        duration: "once",
+        name: `POWER CUT\u2122 add-on (${addon.pct}% off)`,
+        max_redemptions: 1,
+        redeem_by: expiresAt,
+      });
+      const metadata = {
+        powercut_addon: "true",
+        powercut_order: addon.order.sessionId,
+      };
+      sessionParams = {
+        ...baseParams,
+        expires_at: expiresAt,
+        discounts: [{ coupon: coupon.id }],
+        metadata,
+        payment_intent_data: { metadata },
+      };
+    } catch (err) {
+      console.error("POWER CUT add-on coupon error:", err);
+      return NextResponse.json(
+        { error: "Couldn\u2019t apply your discount. Please try again." },
+        { status: 502 },
+      );
+    }
+  } else if (hasKit) {
     try {
       // Stripe's own unit prices, so the charge lands on exactly $599 / $1,019
       // / $1,259 (+ extras). No promo codes on top: `discounts` rules them out.
@@ -260,7 +337,7 @@ export async function POST(req: NextRequest) {
     // quantities in the request (the client only displays it): the vial
     // ladder as a one-off coupon. Fixed-price stacks stay outside it. The
     // session can't be paid after the sale (Stripe needs >= 30 min, max 24h).
-    const pct = salePctForLines(discountable, powerCutAddon);
+    const pct = salePctForLines(discountable);
     const expiresAt = Math.max(
       Math.floor(nowMs / 1000) + 31 * 60,
       Math.min(Math.floor(SALE_ENDS_AT_MS / 1000), Math.floor(nowMs / 1000) + 24 * 3600),

@@ -1,9 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import posthog from "posthog-js";
+import { formatRemaining } from "@/app/components/SaleUrgency";
 import { formatUsd } from "@/app/lib/money";
-import { POWERCUT_ADDON_PCT, POWERCUT_ADDON_PCT_EVERYDAY, SALE_NAME, pctOff } from "@/app/lib/sale";
-import { useSaleStatus, type SaleStatus } from "@/app/lib/useSaleStatus";
+import {
+  ADDON_LATE_PCT,
+  ADDON_PCT,
+  ADDON_SLUGS,
+  addonLimit,
+  type PowerCutSource,
+} from "@/app/lib/powerCutAddon";
+import { pctOff } from "@/app/lib/sale";
+import { useOnPageRestore } from "@/app/lib/useOnPageRestore";
 import {
   ADDONS,
   PC_ADDON_PICKS,
@@ -16,26 +25,74 @@ import {
 } from "@/app/lib/bfStacks";
 import { RETA_SHIP_DATE, isRetaPreorder } from "@/app/lib/retaPreorder";
 
-// Already inside POWER CUT™, so never offered as an add-on.
-const IN_POWERCUT: ProductSlug[] = ["retatrutide", "cjc-ipamorelin", "bpc-tb500"];
+type Qty = Partial<Record<ProductSlug, number>>;
+type Choice = "all_three" | "full_cycle" | "custom";
+
+function track(event: string, props: Record<string, unknown>) {
+  try {
+    posthog.capture(event, props, { send_instantly: true });
+  } catch {
+    // never block the page
+  }
+}
+
+const everyProduct = (n: number): Qty => Object.fromEntries(ADDON_SLUGS.map((s) => [s, n]));
+
+function totals(qty: Qty, pct: number) {
+  const list = ADDON_SLUGS.map((s) => ({ slug: s, n: qty[s] ?? 0 })).filter((l) => l.n > 0);
+  const full = list.reduce((sum, l) => sum + product(l.slug).priceCents * l.n, 0);
+  const price = pctOff(full, pct);
+  return { list, full, price, saves: full - price, vials: list.reduce((sum, l) => sum + l.n, 0) };
+}
 
 /**
- * POWER CUT™ thank-you page, during the sale: "Complete your stack" — add-on
- * vials at the top tier (40% off). Paid through the singles checkout, which
- * verifies this POWER CUT session before applying the discount.
+ * POWER CUT™ thank-you pages: 40% off the three products that aren't in the
+ * kit, for 24 hours from payment (then 20%). Paid through the singles
+ * checkout, which re-verifies the order, the clock, the products and the
+ * per-cycle limit before discounting anything.
  */
 export function PowerCutAddonOffer({
   sessionId,
-  initialSale,
+  source,
+  kits,
+  endsAtMs,
+  serverNowMs,
 }: {
   sessionId: string;
-  initialSale: SaleStatus;
+  source: PowerCutSource;
+  kits: number;
+  /** When the 40% ends, and the server's clock when this page was built. */
+  endsAtMs: number;
+  serverNowMs: number;
 }) {
-  const sale = useSaleStatus(initialSale);
+  const [msLeft, setMsLeft] = useState(endsAtMs - serverNowMs);
+  // The server said it's over: final, whatever this page's timer says.
+  const [ended, setEnded] = useState(false);
   const [picks, setPicks] = useState<{ slug: ProductSlug; label: string }[]>(PC_ADDON_PICKS);
-  const [qty, setQty] = useState<Partial<Record<ProductSlug, number>>>({});
-  const [submitting, setSubmitting] = useState(false);
+  const [qty, setQty] = useState<Qty>({});
+  const [submitting, setSubmitting] = useState<Choice | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Tapping Back from Stripe restores this page as it was left.
+  useOnPageRestore(useCallback(() => setSubmitting(null), []));
+
+  // Count down on the server's clock, not the visitor's.
+  useEffect(() => {
+    const skew = serverNowMs - Date.now();
+    const tick = () => setMsLeft(endsAtMs - (Date.now() + skew));
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [endsAtMs, serverNowMs]);
+
+  const open = msLeft > 0 && !ended;
+  const pct = open ? ADDON_PCT : ADDON_LATE_PCT;
+  const limit = addonLimit(kits);
+
+  const viewed = useRef(false);
+  useEffect(() => {
+    if (viewed.current) return;
+    viewed.current = true;
+    track("powercut_addon_view", { pct, kits, source });
+  }, [pct, kits, source]);
 
   // Lead with what they picked in the quiz ("I'd also love to improve…").
   useEffect(() => {
@@ -47,7 +104,7 @@ export function PowerCutAddonOffer({
     }
     if (!isAddonKey(key)) return;
     const quiz = ADDONS[key].products
-      .filter((p) => !IN_POWERCUT.includes(p))
+      .filter((p) => ADDON_SLUGS.includes(p))
       .map((p) => ({ slug: p, label: `Your pick: ${ADDONS[key].label.toLowerCase()}` }));
     if (quiz.length === 0) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot read of the quiz pick from localStorage after mount
@@ -55,45 +112,49 @@ export function PowerCutAddonOffer({
     setQty(Object.fromEntries(quiz.map((q) => [q.slug, 1])));
   }, []);
 
-  // Everyday site: the offer stays, at the top everyday tier (20%).
-  const everyday = sale.phase === "new";
-  if (!sale.live && !everyday) return null;
-  const addonPct = everyday ? POWERCUT_ADDON_PCT_EVERYDAY : POWERCUT_ADDON_PCT;
+  const three = totals(everyProduct(1), pct);
+  const cover = totals(everyProduct(limit), pct);
+  const custom = totals(qty, pct);
 
-  const chosen = picks.filter((p) => (qty[p.slug] ?? 0) > 0);
-  const full = chosen.reduce((n, p) => n + product(p.slug).priceCents * (qty[p.slug] ?? 0), 0);
-  const price = pctOff(full, addonPct);
-
-  async function checkout() {
+  async function checkout(choice: Choice, t: ReturnType<typeof totals>) {
     setError(null);
-    setSubmitting(true);
+    setSubmitting(choice);
+    track("powercut_addon_checkout", {
+      choice,
+      pct,
+      kits,
+      source,
+      vials: t.vials,
+      total_cents: t.price,
+      products: t.list.map((l) => l.slug),
+    });
     try {
       const res = await fetch("/api/create-checkout-session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           powerCutSessionId: sessionId,
-          items: chosen.map((p) => ({
-            priceId: product(p.slug).priceId,
-            quantity: qty[p.slug] ?? 1,
-          })),
+          powerCutSource: source,
+          // The discount on screen: the server refuses rather than charge more.
+          expectedPct: pct,
+          items: t.list.map((l) => ({ priceId: product(l.slug).priceId, quantity: l.n })),
         }),
       });
-      const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
+      const data = (await res.json().catch(() => ({}))) as {
+        url?: string;
+        error?: string;
+        offerEnded?: boolean;
+      };
       if (!res.ok || !data.url) {
+        if (data.offerEnded) setEnded(true);
         setError(data.error || "Something went wrong. Please try again.");
-        setSubmitting(false);
+        setSubmitting(null);
         return;
-      }
-      try {
-        window.localStorage.removeItem(PC_ADDON_STORAGE_KEY);
-      } catch {
-        // ignore
       }
       window.location.assign(data.url);
     } catch {
       setError("Network error. Please try again in a moment.");
-      setSubmitting(false);
+      setSubmitting(null);
     }
   }
 
@@ -101,24 +162,94 @@ export function PowerCutAddonOffer({
     <section className="bg-[#0b0f1a] px-4 py-12 text-white">
       <div className="mx-auto max-w-2xl">
         <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[var(--accent)]">
-          {everyday ? "POWER CUT\u2122 members only" : `${SALE_NAME[sale.phase]} · POWER CUT\u2122 members only`}
+          New POWER CUT&trade; customers only
         </p>
-        <h2 className="mt-2 text-3xl sm:text-4xl font-black tracking-tight">
-          Complete your stack at {addonPct}% off
+        <h2 className="mt-2 text-balance text-3xl sm:text-4xl font-black tracking-tight">
+          {open ? `You just unlocked ${pct}% off` : `Complete your stack at ${pct}% off`}
         </h2>
         <p className="mt-2 text-white/70">
-          Your POWER CUT&trade; already unlocked our top discount. Add any of
-          these to round out your results — ships with your
-          {isRetaPreorder() ? ` kit on ${RETA_SHIP_DATE}.` : " order."}
+          {open
+            ? "Round out your results with the three products that aren\u2019t in your kit. Ships free"
+            : `Your ${ADDON_PCT}% offer has ended, but you can still add these at ${pct}% off. Ships free`}
+          {isRetaPreorder() ? ` with your kit on ${RETA_SHIP_DATE}.` : "."}
         </p>
-        <div className="mt-6 space-y-3">
+        {open && (
+          <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-[var(--accent)]/50 bg-[var(--accent)]/10 px-4 py-2 text-sm font-bold">
+            Your {pct}% off ends in{" "}
+            <span className="tabular-nums text-[var(--accent)]" suppressHydrationWarning>
+              {formatRemaining(msLeft)}
+            </span>
+          </p>
+        )}
+
+        {/* The easy yes: one of each */}
+        <div className="mt-6 rounded-3xl border-2 border-[var(--accent)] bg-white/5 p-5 sm:p-6">
+          <div className="grid grid-cols-3 gap-2 text-center">
+            {ADDON_SLUGS.map((s) => (
+              <div key={s}>
+                <img
+                  src={product(s).image}
+                  alt=""
+                  aria-hidden="true"
+                  className="mx-auto h-20 w-20 rounded-xl bg-white object-contain"
+                />
+                <p className="mt-2 text-sm font-extrabold">{SHORT_NAME[s]}</p>
+              </div>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => checkout("all_three", three)}
+            disabled={submitting !== null}
+            className="mt-5 w-full rounded-2xl bg-[var(--accent)] px-4 py-4 text-lg font-black leading-tight text-[#0b0f1a] hover:opacity-90 disabled:opacity-60"
+          >
+            {submitting === "all_three" ? (
+              "Redirecting…"
+            ) : (
+              <>
+                Add all three for {formatUsd(three.price)}
+                <span className="block text-sm font-bold opacity-80">
+                  Normally {formatUsd(three.full)} · you save {formatUsd(three.saves)}
+                </span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => checkout("full_cycle", cover)}
+            disabled={submitting !== null}
+            className="mt-3 w-full rounded-2xl border-2 border-white/25 px-4 py-3 text-sm font-bold leading-snug hover:bg-white/10 disabled:opacity-60"
+          >
+            {submitting === "full_cycle" ? (
+              "Redirecting…"
+            ) : (
+              <>
+                Get {limit} of each to cover your full {kits * 10} weeks
+                <span className="block text-[var(--accent)]">
+                  {formatUsd(cover.price)} · you save {formatUsd(cover.saves)}
+                </span>
+              </>
+            )}
+          </button>
+        </div>
+
+        {error && (
+          <p role="alert" className="mt-4 text-center text-sm font-semibold text-red-400">
+            {error}
+          </p>
+        )}
+
+        <p className="mt-8 text-center text-xs font-extrabold uppercase tracking-[0.2em] text-white/60">
+          Or pick your own
+        </p>
+        <div className="mt-3 space-y-3">
           {picks.map((p) => {
             const prod = product(p.slug);
             const q = qty[p.slug] ?? 0;
             return (
               <div
                 key={p.slug}
-                className={`flex items-center gap-4 rounded-2xl border-2 p-3.5 ${q > 0 ? "border-[var(--accent)] bg-white/10" : "border-white/15 bg-white/5"}`}
+                className={`flex items-center gap-3 sm:gap-4 rounded-2xl border-2 p-3.5 ${q > 0 ? "border-[var(--accent)] bg-white/10" : "border-white/15 bg-white/5"}`}
               >
                 <img
                   src={prod.image}
@@ -133,10 +264,10 @@ export function PowerCutAddonOffer({
                   </p>
                   <p className="text-sm tabular-nums">
                     <span className="mr-1.5 text-white/40 line-through">{prod.price}</span>
-                    <span className="font-bold">{formatUsd(pctOff(prod.priceCents, addonPct))}</span>
+                    <span className="font-bold">{formatUsd(pctOff(prod.priceCents, pct))}</span>
                   </p>
                 </div>
-                <div className="inline-flex items-center rounded-xl border border-white/20">
+                <div className="inline-flex flex-shrink-0 items-center rounded-xl border border-white/20">
                   <button
                     type="button"
                     aria-label={`Fewer ${SHORT_NAME[p.slug]}`}
@@ -150,8 +281,9 @@ export function PowerCutAddonOffer({
                   <button
                     type="button"
                     aria-label={`More ${SHORT_NAME[p.slug]}`}
-                    onClick={() => setQty((s) => ({ ...s, [p.slug]: Math.min(10, q + 1) }))}
-                    className="h-10 w-10 text-lg font-bold"
+                    onClick={() => setQty((s) => ({ ...s, [p.slug]: Math.min(limit, q + 1) }))}
+                    className="h-10 w-10 text-lg font-bold disabled:opacity-30"
+                    disabled={q >= limit}
                   >
                     +
                   </button>
@@ -160,21 +292,20 @@ export function PowerCutAddonOffer({
             );
           })}
         </div>
-        {error && <p className="mt-4 text-sm font-semibold text-red-400">{error}</p>}
-        <button
-          type="button"
-          onClick={checkout}
-          disabled={chosen.length === 0 || submitting}
-          className="mt-6 w-full rounded-2xl bg-[var(--accent)] py-4 text-lg font-black text-[#0b0f1a] disabled:opacity-40"
-        >
-          {submitting
-            ? "Redirecting…"
-            : chosen.length === 0
-              ? "Choose an add-on above"
-              : `Add to my stack — ${formatUsd(price)} (save ${formatUsd(full - price)})`}
-        </button>
-        <p className="mt-2 text-center text-xs text-white/50">
-          Secure checkout by Stripe. Your email is filled in for you.
+        {custom.vials > 0 && (
+          <button
+            type="button"
+            onClick={() => checkout("custom", custom)}
+            disabled={submitting !== null}
+            className="mt-4 w-full rounded-2xl border-2 border-[var(--accent)] py-3.5 text-base font-black text-[var(--accent)] hover:bg-[var(--accent)]/10 disabled:opacity-60"
+          >
+            {submitting === "custom"
+              ? "Redirecting…"
+              : `Add my ${custom.vials === 1 ? "pick" : "picks"} for ${formatUsd(custom.price)} (save ${formatUsd(custom.saves)})`}
+          </button>
+        )}
+        <p className="mt-3 text-center text-xs text-white/50">
+          Up to {limit} of each. Secure checkout by Stripe. Your email is filled in for you.
         </p>
       </div>
     </section>

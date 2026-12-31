@@ -10,6 +10,7 @@ import {
 } from "@/app/lib/sale";
 import { useSaleStatus, type SaleStatus } from "@/app/lib/useSaleStatus";
 import { ADDONS, PRODUCT_CUTOUT, SHORT_NAME, type AddonKey } from "@/app/lib/bfStacks";
+import { ADDON_PCT } from "@/app/lib/powerCutAddon";
 import { powerCutPrice } from "@/app/lib/powerCutPricing";
 import { pingCartEvent } from "@/app/lib/trackAddToCart";
 import { RetaPreorderBadge } from "@/app/components/reta/RetaPreorderBadge";
@@ -221,7 +222,7 @@ export function PowerCutPicker({
                 .join(" + ")}
             </strong>{" "}
             to your stack at{" "}
-            <strong className="text-[var(--accent)]">{everyday ? "20% off" : "40% off"}</strong>.
+            <strong className="text-[var(--accent)]">{ADDON_PCT}% off</strong> for 24 hours.
           </p>
         )}
       </div>

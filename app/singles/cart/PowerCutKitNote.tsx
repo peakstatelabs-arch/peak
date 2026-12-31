@@ -23,7 +23,7 @@ export function cartKitNudge(lines: CartLine[]): KitNudge | null {
   return nextKitStep(
     lines.filter((l) => !isStackPriceId(l.priceId)),
     (id) => product(SLUG_OF[id]).priceCents,
-    (ls) => priceCart(ls, false, false, true).totalCents,
+    (ls) => priceCart(ls, false, true).totalCents,
   );
 }
 

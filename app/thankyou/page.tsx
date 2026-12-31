@@ -6,7 +6,8 @@ import { siteCopy } from "@/content/siteCopy";
 import { SmsOptIn } from "@/app/components/SmsOptIn";
 import { LegalLinks } from "@/app/components/LegalPage";
 import { PowerCutAddonOffer } from "@/app/components/sale/PowerCutAddonOffer";
-import { getSaleStatus } from "@/app/lib/salePhaseServer";
+import { addonEndsAtMs } from "@/app/lib/powerCutAddon";
+import { fetchPowerCutOrder, nowMs } from "@/app/lib/powerCutOrder";
 import { RetaShipNote } from "@/app/components/reta/RetaPreorderBadge";
 import { InboxNotice } from "@/app/components/InboxNotice";
 import { RETA_SHIP_DATE, isRetaPreorder } from "@/app/lib/retaPreorder";
@@ -28,8 +29,12 @@ export default async function ThankYouPage({
   searchParams: Promise<{ session_id?: string }>;
 }) {
   const { session_id } = await searchParams;
-  const contact = session_id ? await fetchCheckoutContact(session_id, "powercut") : null;
-  const initialSale = await getSaleStatus();
+  const [contact, order] = session_id
+    ? await Promise.all([
+        fetchCheckoutContact(session_id, "powercut"),
+        fetchPowerCutOrder(session_id, "powercut"),
+      ])
+    : [null, null];
 
   return (
     <div className="min-h-screen bg-white text-[var(--primary)]">
@@ -107,9 +112,15 @@ export default async function ThankYouPage({
           </Container>
         </Section>
 
-        {/* Sale: add-on vials at 40% off for this verified POWER CUT order */}
-        {contact && (initialSale.live || initialSale.phase === "new") && (
-          <PowerCutAddonOffer sessionId={contact.sessionId} initialSale={initialSale} />
+        {/* 40% off the products outside the kit, for 24 hours from payment */}
+        {order && (
+          <PowerCutAddonOffer
+            sessionId={order.sessionId}
+            source={order.source}
+            kits={order.kits}
+            endsAtMs={addonEndsAtMs(order.paidAtMs)}
+            serverNowMs={nowMs()}
+          />
         )}
 
         {/* SMS support opt-in — only when Stripe has name, email and phone */}

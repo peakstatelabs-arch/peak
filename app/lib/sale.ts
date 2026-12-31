@@ -105,10 +105,6 @@ export const LADDER: { minVials: number; pct: number }[] = [
 ];
 /** Shown everywhere the ladder is spelled out. */
 export const LADDER_TEXT = "1 vial 20% · 2 vials 30% · 3 vials 35% · 4+ vials 40%";
-/** Add-ons bought after a POWER CUT™ (already 6 vials) get the top tier. */
-export const POWERCUT_ADDON_PCT = 40;
-/** …and on the everyday site, the top everyday tier. */
-export const POWERCUT_ADDON_PCT_EVERYDAY = 20;
 
 // ── Everyday discount (after the sale): the bulk tiers, counted on TOTAL
 // vials of any mix — 2 vials 10% · 3 vials 15% · 4+ vials 20%. Uses the same
@@ -137,10 +133,9 @@ export function ladderPct(vials: number): number {
 type QtyLine = { priceId: string; quantity: number };
 
 /** Sale percent for a set of (non-stack) lines: the ladder on total vials. */
-export function salePctForLines(lines: QtyLine[], powerCutAddon = false): number {
+export function salePctForLines(lines: QtyLine[]): number {
   const vials = lines.reduce((n, l) => n + l.quantity, 0);
   if (vials === 0) return 0;
-  if (powerCutAddon) return POWERCUT_ADDON_PCT;
   return ladderPct(vials);
 }
 
@@ -231,7 +226,6 @@ export type PricedCart = {
 export function priceCart(
   lines: PriceLineInput[],
   saleLive: boolean,
-  powerCutAddon = false,
   /** Everyday site: the bulk tiers count total vials of any mix. */
   everyday = false,
 ): PricedCart {
@@ -253,12 +247,10 @@ export function priceCart(
 
   const saleVials = discountable.reduce((n, l) => n + l.quantity, 0);
   const bulkQty = everyday
-    ? powerCutAddon && saleVials > 0
-      ? 99
-      : saleVials
+    ? saleVials
     : maxSameProductQty(discountable);
   const pct = saleLive
-    ? salePctForLines(discountable, powerCutAddon)
+    ? salePctForLines(discountable)
     : (bulkTierForQty(bulkQty)?.pct ?? 0);
   const kit = everyday && !saleLive ? priceKits(discountable) : null;
   const discountCents = kit
@@ -282,12 +274,10 @@ export function priceCart(
     pct,
     discountCents,
     totalCents: subtotalCents - discountCents,
-    next: powerCutAddon
-      ? null
-      : saleLive
-        ? nextSaleStep(discountable)
-        : everyday
-          ? everydayNextStep(saleVials)
-          : null,
+    next: saleLive
+      ? nextSaleStep(discountable)
+      : everyday
+        ? everydayNextStep(saleVials)
+        : null,
   };
 }

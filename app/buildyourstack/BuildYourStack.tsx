@@ -27,7 +27,7 @@ export function BuildYourStack({ initialSale }: { initialSale: SaleStatus }) {
   const shown = hydrated ? lines : [];
   // Everyday site: the 10/15/20% discount on total vials of any mix.
   const everyday = sale.phase === "new";
-  const priced = priceCart(shown, sale.live, false, everyday);
+  const priced = priceCart(shown, sale.live, everyday);
   const kitNudge = everyday ? cartKitNudge(shown) : null;
   const tiers = everyday
     ? [

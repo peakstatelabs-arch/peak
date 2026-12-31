@@ -60,7 +60,7 @@ export function CartDrawer() {
   const sale = useSaleStatus();
   // Everyday site: the bulk tiers count total vials of any mix.
   const everyday = sale.phase === "new";
-  const priced = priceCart(lines, sale.live, false, everyday);
+  const priced = priceCart(lines, sale.live, everyday);
   const discountableLines = lines.filter((l) => !isStackPriceId(l.priceId));
   const bulkMaxQty = everyday ? priced.saleVials : maxSameProductQty(discountableLines);
   const bulkTier = sale.live ? null : bulkTierForQty(bulkMaxQty);
