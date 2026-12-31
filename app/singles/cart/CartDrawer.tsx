@@ -8,10 +8,12 @@ import {
   maxSameProductQty,
   nextBulkTier,
 } from "@/app/lib/bulkDiscount";
-import { SALE_NAME, nextStepAction, pctOff, priceCart, type NextStep } from "@/app/lib/sale";
+import { SALE_NAME, nextStepAction, priceCart, type NextStep } from "@/app/lib/sale";
 import { SaleCountdown } from "@/app/components/SaleUrgency";
 import { useSaleStatus } from "@/app/lib/useSaleStatus";
+import posthog from "posthog-js";
 import { CrossSellStrip } from "./CrossSellStrip";
+import { PowerCutKitNote, cartKitNudge } from "./PowerCutKitNote";
 import { CART_CROSSSELL_SLUGS } from "./crossSell";
 import { isStackPriceId } from "./priceCatalog";
 import { useOnPageRestore } from "@/app/lib/useOnPageRestore";
@@ -63,7 +65,13 @@ export function CartDrawer() {
   const bulkMaxQty = everyday ? priced.saleVials : maxSameProductQty(discountableLines);
   const bulkTier = sale.live ? null : bulkTierForQty(bulkMaxQty);
   const bulkNext = sale.live ? null : nextBulkTier(bulkMaxQty);
-  const discountPct = priced.pct;
+  // POWER CUT™ built vial by vial: matched price, and a nudge to complete one.
+  const kit = priced.kit;
+  const kitNudge = everyday ? cartKitNudge(lines) : null;
+  // With a kit the lines have different discounts, so show the overall one.
+  const discountPct = kit
+    ? Math.round((priced.discountCents / priced.subtotalCents) * 100)
+    : priced.pct;
   const discountCents = priced.discountCents;
   const estimatedTotalCents = priced.totalCents;
   // The line closest to the next tier — the one we nudge them to add to.
@@ -93,6 +101,17 @@ export function CartDrawer() {
     setSubmitting(true);
     // Buying counts as a choice: next visit, "/" is the regular home page.
     if (everyday) rememberRegularSite();
+    if (kit) {
+      try {
+        posthog.capture(
+          "powercut_built_checkout",
+          { kits: kit.kits, extra_vials: kit.extraVials, total_cents: priced.totalCents },
+          { send_instantly: true },
+        );
+      } catch {
+        // never block checkout
+      }
+    }
     try {
       const res = await fetch("/api/create-checkout-session", {
         method: "POST",
@@ -204,13 +223,13 @@ export function CartDrawer() {
           ) : (
             <>
               <ul className="flex flex-col gap-4">
-                {lines.map((line) => (
+                {lines.map((line, i) => (
                   <CartLineRow
                     key={line.priceId}
                     line={line}
                     saleCents={
                       discountPct > 0 && !isStackPriceId(line.priceId)
-                        ? pctOff(line.unitPriceCents * line.quantity, discountPct)
+                        ? priced.lineCents[i]
                         : null
                     }
                     onQtyChange={(q) => setQuantity(line.priceId, q)}
@@ -241,7 +260,10 @@ export function CartDrawer() {
               />
             )}
 
-            {(bulkTier || bulkNext) && discountableLines.length > 0 && (
+            <PowerCutKitNote kit={kit} nudge={kitNudge} totalCents={estimatedTotalCents} />
+
+            {/* The POWER CUT™ note replaces the vial-count one: one message at a time. */}
+            {!kit && !kitNudge && (bulkTier || bulkNext) && discountableLines.length > 0 && (
               <BulkNudge
                 active={!!bulkTier}
                 pct={discountPct}
@@ -284,6 +306,8 @@ export function CartDrawer() {
                   <span className="font-semibold text-[var(--accent-dark)]">
                     {sale.live
                       ? `${SALE_NAME[sale.phase]} sale (${discountPct}% off)`
+                      : kit
+                        ? `POWER CUT\u2122 price (${discountPct}% off)`
                       : everyday
                         ? `Stack discount (${discountPct}% off)`
                         : `Bulk discount (${discountPct}% off)`}
@@ -320,12 +344,14 @@ export function CartDrawer() {
             </p>
             <p className="hidden sm:block text-xs text-[var(--primary)]/55">
               {sale.live && discountCents > 0
-                ? "Sale pricing applies automatically and can\u2019t be combined with other codes. Shipping and taxes calculated at checkout."
+                ? "Free shipping. Sale pricing applies automatically and can\u2019t be combined with other codes."
                 : priced.hasStackLines
-                  ? "Stack pricing is already discounted and can\u2019t be combined with codes. Shipping and taxes calculated at checkout."
-                  : bulkTier
-                    ? "Discount applied automatically at checkout. Shipping and taxes calculated there."
-                    : "Shipping and taxes calculated at checkout."}
+                  ? "Free shipping. Stack pricing is already discounted and can\u2019t be combined with codes."
+                  : kit
+                    ? "Free shipping. POWER CUT\u2122 price applied automatically and can\u2019t be combined with codes."
+                    : bulkTier
+                      ? "Free shipping. Discount applied automatically at checkout."
+                      : "Free shipping."}
             </p>
             {checkoutError && (
               <p className="text-sm text-red-600 font-medium">{checkoutError}</p>
@@ -395,7 +421,7 @@ export function CartDrawer() {
                 />
               </svg>
               Secure checkout by Stripe
-              <span className="sm:hidden">· taxes &amp; shipping at checkout</span>
+              <span className="sm:hidden">· Free shipping</span>
             </p>
           </footer>
         )}

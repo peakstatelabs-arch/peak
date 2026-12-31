@@ -11,7 +11,7 @@ const calls: Call[] = [];
 const PRODUCT = (priceId: string) => `prod_${priceId}`;
 
 class FakeStripe {
-  prices = { retrieve: async (id: string) => ({ id, currency: "usd", product: PRODUCT(id) }) };
+  prices = { retrieve: async (id: string) => ({ id, currency: "usd", unit_amount: LIST[id], product: PRODUCT(id) }) };
   coupons = {
     retrieve: async (id: string) => ({ id, valid: true }),
     list: async () => ({ data: [] }),
@@ -94,7 +94,9 @@ async function checkout(items: Item[], nowIso: string, opts: { cookie?: string; 
   const lines = params.line_items.map((li: any) => ({ amount: LIST[li.price] * li.quantity, product: PRODUCT(li.price) }));
   let discount = 0;
   const d = params.discounts?.[0];
-  if (d?.coupon === "co_adhoc") {
+  if (d?.coupon === "co_adhoc" && coupon.amount_off) {
+    discount = coupon.amount_off;
+  } else if (d?.coupon === "co_adhoc") {
     for (const l of lines) {
       if (!coupon.applies_to || coupon.applies_to.products.includes(l.product)) {
         discount += Math.round((l.amount * coupon.percent_off) / 100);
@@ -272,6 +274,71 @@ await t("everyday site (preview mode=new): any-mix 10/15/20 via BULK coupons, me
   r = await checkout([[R, 1], [CJC, 1]], AFTER);
   assert.deepEqual(r.params.discounts, [{ coupon: "BULK10" }]);
   assert.equal(sale.salePhaseAt(T(AFTER)), sale.SITE_V2_LIVE ? "new" : "over");
+});
+
+await t("build-your-own POWER CUT: exact $599 / $1,019 / $1,259, extras 20% off, no codes", async () => {
+  const go = async (items: Item[], expected: number, kits: number) => {
+    const r = await checkout(items, AFTER);
+    assert.equal(r.total, expected, "stripe total");
+    assert.equal(drawerTotal(items, AFTER), expected, "drawer total");
+    const priced = sale.priceCart(items.map(([priceId, quantity]) => ({ priceId, quantity, unitPriceCents: LIST[priceId] })), false, false, true);
+    assert.equal(priced.lineCents.reduce((a, b) => a + b, 0), expected, "rows add up");
+    assert.equal(r.params.metadata?.powercut_kits, kits ? String(kits) : undefined);
+    if (kits) {
+      assert.equal(r.params.allow_promotion_codes, undefined);
+      assert.ok(r.coupon.name.length <= 40);
+      assert.equal(r.coupon.max_redemptions, 1);
+    }
+    return r;
+  };
+  await go([[R, 2], [CJC, 2], [BPC, 2]], 59900, 1);
+  await go([[BPC, 4], [R, 4], [CJC, 4]], 101900, 2);
+  await go([[R, 6], [CJC, 6], [BPC, 6]], 125900, 3);
+  await go([[R, 8], [CJC, 8], [BPC, 8]], 185800, 4);
+  await go([[R, 2], [CJC, 2], [BPC, 2], [GHK, 1]], 66700, 1);
+  await go([[R, 2], [CJC, 2], [BPC, 2], [NAD, 1]], 70700, 1);
+  await go([[R, 3], [CJC, 2], [BPC, 2]], 77100, 1);
+  await go([[R, 5], [CJC, 5], [BPC, 5]], 139100, 2);
+  await go([[R, 2], [CJC, 2], [BPC, 1]], 62800, 0); // not a kit: normal 20%
+  // Fixed-price FULL REPAIR stack in the same cart stays at its price.
+  const s = await go([[STACK1, 1], [R, 2], [CJC, 2], [BPC, 2]], 24900 + 59900, 1);
+  assert.deepEqual(s.coupon.applies_to.products, [PRODUCT(R), PRODUCT(CJC), PRODUCT(BPC)]);
+  // The Black Friday ladder is untouched.
+  const b = await checkout([[R, 2], [CJC, 2], [BPC, 2]], BF);
+  assert.equal(b.coupon.percent_off, 40);
+  // Stack pages agree with the cart: BUILD 2× + Retatrutide = a POWER CUT.
+  assert.equal(bf.priceLines(bf.linesFor(["bpc-tb500", "cjc-ipamorelin"], 2, ["retatrutide"]), "new").price, 59900);
+});
+
+await t("build-your-own POWER CUT nudges", async () => {
+  const kit = await import("../app/lib/powerCutKit");
+  const n = (items: Item[]) =>
+    kit.nextKitStep(
+      items.map(([priceId, quantity]) => ({ priceId, quantity })),
+      (id) => LIST[id],
+      (ls) => sale.priceCart(ls, false, false, true).totalCents,
+    );
+  let r = n([[R, 2], [CJC, 2], [BPC, 1]])!;
+  assert.deepEqual(r, { kits: 1, add: [{ priceId: BPC, quantity: 1 }], addVials: 1, deltaCents: -2900 });
+  r = n([[R, 5], [CJC, 5], [BPC, 5]])!;
+  assert.equal(r.kits, 3);
+  assert.equal(r.deltaCents, -13200);
+  assert.equal(n([[R, 4], [CJC, 4], [BPC, 3]])!.deltaCents, 101900 - 122700);
+  assert.equal(n([[R, 2], [CJC, 2]])!.deltaCents, 8700);
+  assert.equal(n([[R, 2], [CJC, 2], [BPC, 2]]), null); // done: no nagging
+  assert.equal(n([[R, 1]]), null);
+  assert.equal(n([[GHK, 4]]), null);
+  assert.equal(n([[R, 20], [CJC, 20], [BPC, 20]]), null); // at the cap
+  // Every nudge is honest and reachable.
+  for (let a = 0; a <= 20; a += 1) for (let c = 0; c <= 20; c += 1) for (let p = 0; p <= 20; p += 1) {
+    const x = n([[R, a], [CJC, c], [BPC, p]]);
+    if (!x) continue;
+    const q: Record<string, number> = { [R]: a, [CJC]: c, [BPC]: p };
+    const before = drawerTotal([[R, a], [CJC, c], [BPC, p]], AFTER);
+    for (const y of x.add) q[y.priceId] += y.quantity;
+    assert.ok(Math.max(...Object.values(q)) <= 20);
+    assert.equal(drawerTotal(Object.entries(q), AFTER) - before, x.deltaCents);
+  }
 });
 
 // ── Display prices ──────────────────────────────────────────────────────────

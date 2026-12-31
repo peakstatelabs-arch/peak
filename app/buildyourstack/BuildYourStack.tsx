@@ -3,6 +3,8 @@
 import { useCart } from "@/app/singles/cart/CartContext";
 import { formatUsd } from "@/app/lib/money";
 import { LADDER, pctOff, priceCart } from "@/app/lib/sale";
+import { cartKitNudge, kitAddLabel, kitName } from "@/app/singles/cart/PowerCutKitNote";
+import { POWERCUT_REGULAR_CENTS } from "@/app/lib/powerCutKit";
 import { useSaleStatus, type SaleStatus } from "@/app/lib/useSaleStatus";
 import { pingCartEvent, trackAddToCartInPostHog } from "@/app/lib/trackAddToCart";
 import { PRODUCT_CUTOUT, product, supplyFor, type ProductSlug } from "@/app/lib/bfStacks";
@@ -26,6 +28,7 @@ export function BuildYourStack({ initialSale }: { initialSale: SaleStatus }) {
   // Everyday site: the 10/15/20% discount on total vials of any mix.
   const everyday = sale.phase === "new";
   const priced = priceCart(shown, sale.live, false, everyday);
+  const kitNudge = everyday ? cartKitNudge(shown) : null;
   const tiers = everyday
     ? [
         { minVials: 2, pct: 10 },
@@ -105,6 +108,17 @@ export function BuildYourStack({ initialSale }: { initialSale: SaleStatus }) {
             );
           })}
         </div>
+
+        {everyday && (
+          <p className="mt-4 text-center text-sm text-[var(--primary)]/75">
+            Pick 2 each of Retatrutide, CJC-1295 + Ipamorelin and BPC-157 + TB-500 and
+            you get the{" "}
+            <strong className="text-[var(--accent)]">
+              POWER CUT&trade; price: {formatUsd(POWERCUT_REGULAR_CENTS.single)}
+            </strong>
+            .
+          </p>
+        )}
 
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {ORDER.map((slug) => {
@@ -211,7 +225,9 @@ export function BuildYourStack({ initialSale }: { initialSale: SaleStatus }) {
             <div className="min-w-0 text-xs leading-tight">
               <p className="font-bold">
                 {priced.saleVials} vial{priced.saleVials === 1 ? "" : "s"} ·{" "}
-                <span className="text-[var(--accent)]">{priced.pct}% off</span> ·{" "}
+                <span className="text-[var(--accent)]">
+                  {priced.kit ? `${kitName(priced.kit.kits)} price` : `${priced.pct}% off`}
+                </span> ·{" "}
                 <span className="tabular-nums">{formatUsd(priced.totalCents)}</span>
                 {priced.discountCents > 0 && (
                   <span className="was-price ml-1 line-through tabular-nums">
@@ -219,7 +235,14 @@ export function BuildYourStack({ initialSale }: { initialSale: SaleStatus }) {
                   </span>
                 )}
               </p>
-              {priced.next && (
+              {kitNudge ? (
+                <p className="text-[11px] text-white/70">
+                  +{kitAddLabel(kitNudge, true)} → {kitName(kitNudge.kits)},{" "}
+                  {kitNudge.deltaCents <= 0
+                    ? `pay ${formatUsd(-kitNudge.deltaCents)} less`
+                    : `just ${formatUsd(kitNudge.deltaCents)} more`}
+                </p>
+              ) : priced.next && (
                 <p className="truncate text-[11px] text-white/60">
                   +{priced.next.addVials} vial{priced.next.addVials === 1 ? "" : "s"} → {priced.next.pct}% off
                 </p>

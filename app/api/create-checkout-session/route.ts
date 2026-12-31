@@ -19,6 +19,7 @@ import {
   resolveSalePhase,
   salePctForLines,
 } from "@/app/lib/sale";
+import { priceKits } from "@/app/lib/powerCutKit";
 import { fetchCheckoutContact } from "@/app/lib/smsOptIn";
 
 export const runtime = "nodejs";
@@ -195,7 +196,66 @@ export async function POST(req: NextRequest) {
   const hasStacks = cartLines.some((l) => isStackPriceId(l.priceId));
   const discountable = cartLines.filter((l) => !isStackPriceId(l.priceId));
 
-  if (saleLive) {
+  // Everyday site: a cart that contains a full POWER CUT™ is charged the
+  // POWER CUT™ price (plus 20% off any other vials), as one fixed-amount
+  // coupon. Only quantities matter for this check (unit price 1),
+  // so ordinary carts make no extra Stripe calls.
+  const hasKit =
+    everyday &&
+    priceKits(discountable.map((l) => ({ ...l, unitPriceCents: 1 }))) !== null;
+
+  if (hasKit) {
+    try {
+      // Stripe's own unit prices, so the charge lands on exactly $599 / $1,019
+      // / $1,259 (+ extras). No promo codes on top: `discounts` rules them out.
+      const prices = await Promise.all(
+        discountable.map((l) => stripe.prices.retrieve(l.priceId)),
+      );
+      const kit = priceKits(
+        discountable.map((l, i) => {
+          const cents = prices[i].unit_amount;
+          if (cents === null) throw new Error("Missing unit price.");
+          return { ...l, unitPriceCents: cents };
+        }),
+      )!;
+      const coupon = await stripe.coupons.create({
+        amount_off: kit.discountCents,
+        currency: prices[0].currency,
+        duration: "once",
+        // Shown at checkout, on the receipt and on the thank-you page (max 40).
+        name: kit.extraVials > 0 ? "POWER CUT\u2122 price + 20% off extras" : "POWER CUT\u2122 price",
+        max_redemptions: 1,
+        redeem_by: Math.floor(nowMs / 1000) + 25 * 3600,
+        ...(hasStacks
+          ? {
+              applies_to: {
+                products: prices.map((p) =>
+                  typeof p.product === "string" ? p.product : p.product.id,
+                ),
+              },
+            }
+          : {}),
+      });
+      // Tag the order so it can be told apart from singles in Stripe / Zapier.
+      const metadata = {
+        powercut_kits: String(kit.kits),
+        powercut_extra_vials: String(kit.extraVials),
+      };
+      sessionParams = {
+        ...baseParams,
+        discounts: [{ coupon: coupon.id }],
+        metadata,
+        payment_intent_data: { metadata },
+      };
+    } catch (err) {
+      // Never fall back to a higher price than the cart showed.
+      console.error("POWER CUT kit coupon error:", err);
+      return NextResponse.json(
+        { error: "Couldn\u2019t apply your POWER CUT\u2122 price. Please try again." },
+        { status: 502 },
+      );
+    }
+  } else if (saleLive) {
     // BLACK FRIDAY / CYBER MONDAY. Decided here, on the server clock, from the
     // quantities in the request (the client only displays it): the vial
     // ladder as a one-off coupon. Fixed-price stacks stay outside it. The

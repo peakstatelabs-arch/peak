@@ -9,6 +9,7 @@
 
 import { SINGLES_PRICE_IDS, isStackPriceId } from "../singles/cart/priceCatalog";
 import { bulkTierForQty, maxSameProductQty, nextBulkTier } from "./bulkDiscount";
+import { priceKits, type KitPricing } from "./powerCutKit";
 
 // ── Sale window (America/New_York; EST = UTC-5 for all of these dates) ─────
 // Launched early: live from Thursday Nov 19 (originally Friday Nov 20).
@@ -214,12 +215,18 @@ export type PricedCart = {
   totalCents: number;
   /** Sale only: the next discount step, to nudge toward. */
   next: NextStep | null;
+  /** Everyday site: the cart holds at least one full POWER CUT™ (see powerCutKit.ts). */
+  kit: KitPricing | null;
+  /** Discounted total of each input line, in order. */
+  lineCents: number[];
 };
 
 /**
  * Sale live: every vial counts toward the ladder (1 → 20%, 2 → 30%, 3 → 35%,
  * 4+ → 40%), applied to the whole cart except fixed-price stacks.
  * Otherwise: the normal bulk discount (highest single-product quantity).
+ * On the everyday site, a cart that contains a full POWER CUT™ (2 of each of
+ * its peptides) gets the POWER CUT™ price, with 20% off any other vials.
  */
 export function priceCart(
   lines: PriceLineInput[],
@@ -253,9 +260,20 @@ export function priceCart(
   const pct = saleLive
     ? salePctForLines(discountable, powerCutAddon)
     : (bulkTierForQty(bulkQty)?.pct ?? 0);
-  const discountCents = Math.round((discountableCents * pct) / 100);
+  const kit = everyday && !saleLive ? priceKits(discountable) : null;
+  const discountCents = kit
+    ? kit.discountCents
+    : Math.round((discountableCents * pct) / 100);
+  let d = 0;
+  const lineCents = lines.map((l) => {
+    const list = l.unitPriceCents * l.quantity;
+    if (isStackPriceId(l.priceId)) return list;
+    return kit ? kit.lineCents[d++] : pctOff(list, pct);
+  });
 
   return {
+    kit,
+    lineCents,
     saleLive,
     everyday,
     hasStackLines: stackCents > 0,

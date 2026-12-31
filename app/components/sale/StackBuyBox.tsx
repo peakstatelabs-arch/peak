@@ -253,7 +253,13 @@ export function StackBuyBox({
                               {formatUsd(full)}
                             </span>
                           )}
-                          <span className="font-extrabold">{formatUsd(pctOff(full, withExtra.pct))}</span>
+                          <span className="font-extrabold">
+                            {formatUsd(
+                              withExtra.kits > 0 && extra.length === 1
+                                ? addsCents
+                                : pctOff(full, withExtra.pct),
+                            )}
+                          </span>
                         </span>
                       </span>
                     );
@@ -262,7 +268,12 @@ export function StackBuyBox({
                 <span className="mt-2.5 block rounded-xl bg-white px-3 py-2 text-sm text-[var(--primary)]">
                   Normally <span className="line-through">{formatUsd(addonFull)}</span> — adds just{" "}
                   <span className="font-extrabold text-[var(--accent)]">{formatUsd(addsCents)}</span> to your stack
-                  {withExtra.pct > without.pct && (
+                  {withExtra.kits > 0 && (
+                    <span className="block text-xs font-semibold text-[var(--accent)]">
+                      It completes the POWER CUT&trade;, so you get the POWER CUT&trade; price.
+                    </span>
+                  )}
+                  {withExtra.kits === 0 && withExtra.pct > without.pct && (
                     <span className="block text-xs font-semibold text-[var(--accent)]">
                       {without.pct === 0
                         ? `It also unlocks ${withExtra.pct}% off your whole order.`

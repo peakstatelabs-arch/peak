@@ -56,6 +56,8 @@ type OrderSummary = {
   shippingPostal?: string;
   shippingCountry?: string;
   email?: string;
+  /** Full POWER CUT™ cycles in this order (built vial by vial in the cart). */
+  kits: number;
 };
 
 const ALLOWED_PRICE_IDS = new Set<string>([
@@ -126,6 +128,7 @@ async function fetchOrder(sessionId: string): Promise<OrderSummary | null> {
       shippingPostal: address?.postal_code ?? undefined,
       shippingCountry: address?.country ?? undefined,
       email: session.customer_details?.email ?? undefined,
+      kits: Number(session.metadata?.powercut_kits) || 0,
     };
   } catch (err) {
     console.error("singles/thankyou fetchOrder error:", err);
@@ -192,6 +195,7 @@ export default async function SinglesThankYouPage({
         fetchCheckoutContact(session_id, "singles"),
       ])
     : [null, null];
+  const builtPowerCut = (order?.kits ?? 0) > 0;
   const firstName = order?.shippingName?.trim().split(/\s+/)[0];
   // Retatrutide is on pre-order: say how this order ships. POWER CUT™ add-on
   // orders (pc=1) go out with the kit, which ships on the Reta date.
@@ -246,8 +250,8 @@ export default async function SinglesThankYouPage({
 
               <h1 className="mt-6 text-balance text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight animate-fade-in-up">
                 {firstName
-                  ? `${firstName}, Your Research Stack Is Locked In.`
-                  : "Your Research Stack Is Locked In."}
+                  ? `${firstName}, Your ${builtPowerCut ? "POWER CUT\u2122" : "Research Stack"} Is Locked In.`
+                  : `Your ${builtPowerCut ? "POWER CUT\u2122" : "Research Stack"} Is Locked In.`}
               </h1>
 
               <p className="mt-6 text-lg sm:text-xl text-[var(--primary)]/70 animate-fade-in-up stagger-1">
@@ -418,6 +422,14 @@ export default async function SinglesThankYouPage({
                     title: "Run the Protocol With Precision.",
                     body: "The compound is one variable. Dose, timing, and sequence are the others. Treat them with the same rigor as the vial itself.",
                   },
+                  ...(builtPowerCut
+                    ? [
+                        {
+                          title: "Book Your Coaching Call.",
+                          body: "Your POWER CUT\u2122 includes 1-on-1 coaching. Join the private community below, then book your first call from the community dashboard.",
+                        },
+                      ]
+                    : []),
                 ].map((item, index) => (
                   <div
                     key={item.title}
@@ -484,7 +496,8 @@ export default async function SinglesThankYouPage({
           </Container>
         </Section>
 
-        {/* Soft cross-sell to POWER CUT */}
+        {/* Soft cross-sell to POWER CUT — not for someone who just bought one */}
+        {!builtPowerCut && (
         <Section className="bg-white">
           <Container>
             <div className="max-w-3xl mx-auto text-center">
@@ -525,6 +538,7 @@ export default async function SinglesThankYouPage({
             </div>
           </Container>
         </Section>
+        )}
 
         {/* Support */}
         <Section className="bg-gradient-to-br from-[var(--muted)] to-[var(--accent)]/10">

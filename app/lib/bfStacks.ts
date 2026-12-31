@@ -4,7 +4,8 @@
 
 import { SINGLES, type QuizProduct } from "@/app/quiz/quizConfig";
 import type { SinglesProductSlug } from "@/app/singles/cart/priceCatalog";
-import { ladderPctFor, pctOff, salePctForLines, type SalePhase } from "./sale";
+import { isEverydaySite, ladderPctFor, pctOff, salePctForLines, type SalePhase } from "./sale";
+import { priceKits } from "./powerCutKit";
 
 export type ProductSlug = SinglesProductSlug;
 
@@ -357,8 +358,23 @@ export function priceLines(lines: Line[], pricing: boolean | SalePhase = true) {
       : pricing
         ? salePctForLines(lines.map((l) => ({ priceId: product(l.slug).priceId, quantity: l.quantity })))
         : 0;
+  // A full POWER CUT™ in the mix gets the POWER CUT™ price, same as the cart.
+  const kit =
+    typeof pricing === "string" && isEverydaySite(pricing)
+      ? priceKits(
+          lines.map((l) => ({
+            priceId: product(l.slug).priceId,
+            quantity: l.quantity,
+            unitPriceCents: product(l.slug).priceCents,
+          })),
+        )
+      : null;
+  if (kit) {
+    const saves = kit.discountCents;
+    return { full, price: kit.totalCents, saves, pct: Math.round((saves / full) * 100), vials, kits: kit.kits };
+  }
   const price = pctOff(full, pct);
-  return { full, price, saves: full - price, pct, vials: lines.reduce((n, l) => n + l.quantity, 0) };
+  return { full, price, saves: full - price, pct, vials, kits: 0 };
 }
 
 /** Cheapest size of a stack, for "from $X" lines. */
