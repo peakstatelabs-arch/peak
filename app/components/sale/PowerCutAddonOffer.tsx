@@ -12,6 +12,7 @@ import {
   type PowerCutSource,
 } from "@/app/lib/powerCutAddon";
 import { pctOff } from "@/app/lib/sale";
+import { useOfferCountdown } from "@/app/lib/useOfferCountdown";
 import { useOnPageRestore } from "@/app/lib/useOnPageRestore";
 import {
   ADDONS,
@@ -65,7 +66,8 @@ export function PowerCutAddonOffer({
   endsAtMs: number;
   serverNowMs: number;
 }) {
-  const [msLeft, setMsLeft] = useState(endsAtMs - serverNowMs);
+  // Counts down on the server's clock, not the visitor's.
+  const msLeft = useOfferCountdown(endsAtMs, serverNowMs);
   // The server said it's over: final, whatever this page's timer says.
   const [ended, setEnded] = useState(false);
   const [picks, setPicks] = useState<{ slug: ProductSlug; label: string }[]>(PC_ADDON_PICKS);
@@ -74,14 +76,6 @@ export function PowerCutAddonOffer({
   const [error, setError] = useState<string | null>(null);
   // Tapping Back from Stripe restores this page as it was left.
   useOnPageRestore(useCallback(() => setSubmitting(null), []));
-
-  // Count down on the server's clock, not the visitor's.
-  useEffect(() => {
-    const skew = serverNowMs - Date.now();
-    const tick = () => setMsLeft(endsAtMs - (Date.now() + skew));
-    const id = window.setInterval(tick, 1000);
-    return () => window.clearInterval(id);
-  }, [endsAtMs, serverNowMs]);
 
   const open = msLeft > 0 && !ended;
   const pct = open ? ADDON_PCT : ADDON_LATE_PCT;

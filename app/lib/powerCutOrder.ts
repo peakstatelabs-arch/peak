@@ -46,6 +46,8 @@ export async function fetchPowerCutOrder(
     }
   }
   if (session.payment_status !== "paid") return null;
+  // A singles order upgraded to a POWER CUT™ was itself an offer: no second one.
+  if (session.metadata?.singles_offer) return null;
 
   const kits =
     source === "singles"

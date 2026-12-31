@@ -19,6 +19,7 @@ import {
   resolveSalePhase,
   salePctForLines,
 } from "@/app/lib/sale";
+import { CHECKOUT_DEFAULTS, siteOrigin } from "@/app/lib/singlesCheckout";
 import { priceKits } from "@/app/lib/powerCutKit";
 import {
   ADDON_PCT,
@@ -37,16 +38,6 @@ const ALLOWED_PRICE_IDS = new Set<string>([
 ]);
 
 type CartItemInput = { priceId: unknown; quantity: unknown };
-
-function siteOrigin(req: NextRequest): string {
-  const envOrigin = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "");
-  if (envOrigin) return envOrigin;
-  const forwardedHost = req.headers.get("x-forwarded-host");
-  const host = forwardedHost || req.headers.get("host");
-  const proto = req.headers.get("x-forwarded-proto") || "https";
-  if (host) return `${proto}://${host}`;
-  return new URL(req.url).origin;
-}
 
 /**
  * Resolve a configured bulk-discount identifier (e.g. "BULK15") to something
@@ -209,20 +200,14 @@ export async function POST(req: NextRequest) {
   }
 
   const baseParams: Stripe.Checkout.SessionCreateParams = {
-    mode: "payment",
+    ...CHECKOUT_DEFAULTS,
     line_items: lineItems,
-    shipping_address_collection: {
-      allowed_countries: ["US", "CA", "MX", "GB", "IE", "FR", "PT", "SE", "TT"],
-    },
-    phone_number_collection: { enabled: true },
-    billing_address_collection: "auto",
     // pc=1 lets the thank-you page say add-ons ship with the POWER CUT kit.
     success_url: `${origin}/singles/thankyou?session_id={CHECKOUT_SESSION_ID}${addon ? "&pc=1" : ""}`,
     // Backing out of an add-on returns to the offer.
     cancel_url: addon
       ? `${origin}${addon.order.source === "singles" ? "/singles" : ""}/thankyou?session_id=${addon.order.sessionId}`
       : `${origin}/singles?checkout=cancelled`,
-    automatic_tax: { enabled: false },
     ...(addon?.order.email ? { customer_email: addon.order.email } : {}),
   };
 

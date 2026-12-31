@@ -8,6 +8,8 @@ async function main() {
 
 type Call = { fn: string; params: any };
 const calls: Call[] = [];
+/** Paid singles orders for the thank-you offers, by session id. */
+const orders: Record<string, any> = {};
 const PRODUCT = (priceId: string) => `prod_${priceId}`;
 
 class FakeStripe {
@@ -21,8 +23,19 @@ class FakeStripe {
     },
   };
   promotionCodes = { list: async () => ({ data: [] }) };
+  paymentIntents = {
+    update: async (id: string, params: any) => {
+      const o = Object.values(orders).find((x) => x.payment_intent?.id === id);
+      Object.assign(o.payment_intent.metadata, params.metadata);
+      return o.payment_intent;
+    },
+  };
   checkout = {
     sessions: {
+      expire: async (id: string) => {
+        calls.push({ fn: "sessions.expire", params: id });
+        orders[id].status = "expired";
+      },
       create: async (params: any) => {
         calls.push({ fn: "sessions.create", params });
         return { id: "cs_test", url: "https://checkout.test/cs_test" };
@@ -30,7 +43,7 @@ class FakeStripe {
       // POWER CUT sessions: "cs_paid…" are paid, anything else isn't.
       // A number in the id = when it was paid (ms); "x2"/"x3" = tier;
       // "kitN" = a POWER CUT built in the singles cart.
-      retrieve: async (id: string) => ({
+      retrieve: async (id: string) => orders[id] ?? ({
         id,
         created: Math.floor(Number(id.match(/\d{13}/)?.[0] ?? Date.now()) / 1000) - 3600,
         payment_intent: { latest_charge: { created: Math.floor(Number(id.match(/\d{13}/)?.[0] ?? Date.now()) / 1000) } },
@@ -383,6 +396,103 @@ await t("build-your-own POWER CUT nudges", async () => {
     assert.ok(Math.max(...Object.values(q)) <= 20);
     assert.equal(drawerTotal(Object.entries(q), AFTER) - before, x.deltaCents);
   }
+});
+
+await t("singles thank-you offers: upgrade for the difference, one 30% match, once each, 24h", async () => {
+  const so = await import("../app/lib/singlesOffer");
+  const { POST: OFFER } = await import("../app/api/singles-offer/route");
+  const H = 3600e3;
+  const now = T(AFTER);
+  let n = 0;
+  /** A paid order, at the prices the cart really charges. */
+  const order = (items: Item[], o: { ago?: number; pct?: number; meta?: object; refunded?: number; paid?: boolean } = {}) => {
+    const lines = items.map(([priceId, quantity]) => ({ priceId, quantity, unitPriceCents: LIST[priceId] }));
+    const p = sale.priceCart(lines, false, true);
+    const id = `cs_order_${++n}`;
+    orders[id] = {
+      id, status: "complete", payment_status: o.paid === false ? "unpaid" : "paid", metadata: o.meta ?? {},
+      customer_details: { email: "buyer@example.com" },
+      line_items: { data: lines.map((l, i) => ({ price: { id: l.priceId }, quantity: l.quantity, amount_total: Math.round(p.lineCents[i] * (1 - (o.pct ?? 0) / 100)) })) },
+      payment_intent: { id: `pi_${n}`, metadata: {}, latest_charge: { created: (now - (o.ago ?? H)) / 1000, amount_refunded: o.refunded ?? 0 } },
+    };
+    return id;
+  };
+  const go = async (sessionId: string, kind: string) => {
+    calls.length = 0;
+    const res = await at(AFTER, () => OFFER(new NextRequest("http://localhost/api/singles-offer", { method: "POST", body: JSON.stringify({ sessionId, kind }) })));
+    const s = calls.find((c) => c.fn === "sessions.create")?.params;
+    const c = calls.find((x) => x.fn === "coupons.create")?.params;
+    const list = s?.line_items.reduce((a: number, l: any) => a + LIST[l.price] * l.quantity, 0);
+    const total = s && (c.amount_off ? list - c.amount_off : list - Math.round((list * c.percent_off) / 100));
+    return { status: res.status, s, c, list, total };
+  };
+  // [bought, upgrade price, list value of what they get]
+  for (const [items, price, list] of [
+    [[[R, 1]], 38400, 71500],
+    [[[R, 2]], 21200, 50000],
+    [[[BPC, 1], [CJC, 1]], 37400, 68000],
+    [[[BPC, 2], [CJC, 2]], 19900, 43000],
+  ] as [Item[], number, number][]) {
+    const r = await go(order(items), "upgrade");
+    assert.equal(r.status, 200);
+    assert.equal(r.total, price);
+    assert.equal(r.list, list);
+    assert.equal(r.s.metadata.powercut_kits, "1");
+    assert.equal(r.s.customer_email, "buyer@example.com");
+    assert.equal(r.s.expires_at, (now + 23 * H) / 1000);
+    assert.match(r.s.cancel_url, /thankyou\?session_id=cs_order/);
+  }
+  // Credit is what they really paid (10% member code), and only 2 vials count.
+  assert.equal((await go(order([[R, 1]], { pct: 10 }), "upgrade")).total, 59900 - 19350);
+  assert.equal((await go(order([[R, 3]]), "upgrade")).total, 59900 - 36550);
+  let overpaid = 0;
+  // Every order: first order + upgrade = $599 for the kit, and always a real deal.
+  for (let a = 0; a <= 4; a++) for (let c = 0; c <= 4; c++) for (let b = 0; b <= 4; b++) for (const g of [0, 1]) {
+    const items = ([[R, a], [CJC, c], [BPC, b], [GHK, g]] as Item[]).filter((x) => x[1] > 0);
+    if (!items.length) continue;
+    const p = sale.priceCart(items.map(([priceId, quantity]) => ({ priceId, quantity, unitPriceCents: LIST[priceId] })), false, true);
+    const lines = items.map(([priceId, quantity], i) => ({ priceId, quantity, paidCents: p.lineCents[i] }));
+    const u = so.upgradeOffer(lines);
+    if (p.kit || a + b + c === 0) { if (a + b + c === 0) assert.equal(u, null); continue; }
+    // One vial short of a kit can already cost more than $599: nothing to charge.
+    const credit = ([[R, a], [CJC, c], [BPC, b]] as Item[]).reduce((x, [pid, q]) => {
+      const l = lines.find((y) => y.priceId === pid);
+      return l ? x + (l.paidCents * Math.min(q, 2)) / q : x;
+    }, 0);
+    if (Math.round(credit) >= 59900) { assert.equal(u, null); overpaid++; continue; }
+    assert.equal(u!.priceCents + u!.creditCents, 59900);
+    const list = u!.add.reduce((x, y) => x + LIST[SINGLES_PRICE_IDS[y.slug]] * y.quantity, 0);
+    assert.ok(u!.priceCents <= list * 0.65, `${a}/${c}/${b}: ${u!.priceCents} of ${list}`);
+    const m = so.matchOffer(lines);
+    assert.notEqual(m, "retatrutide");
+    assert.ok(!m || !items.some(([id]) => id === SINGLES_PRICE_IDS[m]));
+  }
+  assert.ok(overpaid > 0);
+  // The match.
+  const match = (items: Item[]) => so.matchOffer(items.map(([priceId, quantity]) => ({ priceId, quantity, paidCents: 1 })));
+  assert.deepEqual([[[R, 1]], [[CJC, 1]], [[BPC, 1], [CJC, 1]], [[BPC, 1]], [[GHK, 1]], [[KPV, 1]], [[NAD, 1]], [[R, 1], [CJC, 1]]].map((x) => match(x as Item[])),
+    ["cjc-ipamorelin", "nad", "nad", "kpv", "bpc-tb500", "bpc-tb500", "bpc-tb500", "bpc-tb500"]);
+  let r = await go(order([[R, 1]]), "match");
+  assert.equal(r.total, 7350);
+  assert.equal(r.s.line_items[0].quantity, 1);
+  assert.equal(r.s.metadata.powercut_kits, undefined);
+  assert.equal((await go(order([[GHK, 1]]), "upgrade")).status, 409); // nothing to put toward a kit
+  // Once per order: reopening closes the earlier checkout; paid = used up.
+  const id = order([[R, 2]]);
+  orders.cs_test = { id: "cs_test", status: "open" };
+  await go(id, "upgrade");
+  r = await go(id, "upgrade");
+  assert.equal(r.status, 200);
+  assert.equal(calls.filter((c) => c.fn === "sessions.expire").length, 1);
+  orders.cs_test.status = "complete";
+  assert.equal((await go(id, "upgrade")).status, 409);
+  assert.equal((await go(id, "match")).status, 200); // the other offer still stands
+  // No offer: too late, unpaid, refunded, or an order with/from another offer.
+  for (const o of [{ ago: 24 * H }, { paid: false }, { refunded: 100 }, { meta: { singles_offer: "match" } }, { meta: { powercut_addon: "true" } }, { meta: { powercut_kits: "1" } }]) {
+    assert.equal((await go(order([[R, 1]], o), "upgrade")).status, 409);
+  }
+  assert.equal((await go("nope", "upgrade")).status, 409);
+  assert.equal((await go(id, "free")).status, 400);
 });
 
 // ── Display prices ──────────────────────────────────────────────────────────

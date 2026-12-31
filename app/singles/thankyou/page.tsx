@@ -11,6 +11,10 @@ import {
 import { PowerCutAddonOffer } from "@/app/components/sale/PowerCutAddonOffer";
 import { addonEndsAtMs } from "@/app/lib/powerCutAddon";
 import { fetchPowerCutOrder, nowMs } from "@/app/lib/powerCutOrder";
+import { SinglesOffers } from "@/app/components/sale/SinglesOffers";
+import { fetchSinglesOffers } from "@/app/lib/singlesOfferOrder";
+import { getSalePhase } from "@/app/lib/salePhaseServer";
+import { isEverydaySite } from "@/app/lib/sale";
 import { SmsOptIn } from "@/app/components/SmsOptIn";
 import { LegalLinks } from "@/app/components/LegalPage";
 import {
@@ -201,6 +205,12 @@ export default async function SinglesThankYouPage({
   const builtPowerCut = (order?.kits ?? 0) > 0;
   const powerCutOrder =
     builtPowerCut && session_id ? await fetchPowerCutOrder(session_id, "singles") : null;
+  // Plain singles order: finish the POWER CUT™ for the difference, or add one
+  // matching product at 30% off, for 24 hours.
+  const offers =
+    order && !builtPowerCut && session_id && isEverydaySite(await getSalePhase())
+      ? await fetchSinglesOffers(new Stripe(process.env.STRIPE_SECRET_KEY!), session_id, nowMs())
+      : null;
   const firstName = order?.shippingName?.trim().split(/\s+/)[0];
   // Retatrutide is on pre-order: say how this order ships. POWER CUT™ add-on
   // orders (pc=1) go out with the kit, which ships on the Reta date.
@@ -284,6 +294,16 @@ export default async function SinglesThankYouPage({
             source={powerCutOrder.source}
             kits={powerCutOrder.kits}
             endsAtMs={addonEndsAtMs(powerCutOrder.paidAtMs)}
+            serverNowMs={nowMs()}
+          />
+        )}
+
+        {offers && (
+          <SinglesOffers
+            sessionId={offers.sessionId}
+            upgrade={offers.upgrade}
+            match={offers.match}
+            endsAtMs={offers.endsAtMs}
             serverNowMs={nowMs()}
           />
         )}
@@ -512,8 +532,9 @@ export default async function SinglesThankYouPage({
           </Container>
         </Section>
 
-        {/* Soft cross-sell to POWER CUT — not for someone who just bought one */}
-        {!builtPowerCut && (
+        {/* Soft cross-sell to POWER CUT — not for someone who just bought one, or has the
+            upgrade offer above */}
+        {!builtPowerCut && !offers?.upgrade && (
         <Section className="bg-white">
           <Container>
             <div className="max-w-3xl mx-auto text-center">
