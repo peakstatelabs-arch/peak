@@ -2,32 +2,31 @@ import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import { SINGLES_PRICE_IDS } from "@/app/singles/cart/priceCatalog";
 import { CHECKOUT_DEFAULTS, siteOrigin } from "@/app/lib/singlesCheckout";
-import { MATCH_PCT, type SinglesOfferKind } from "@/app/lib/singlesOffer";
+import type { SinglesOfferKind, UpgradeOffer } from "@/app/lib/singlesOffer";
 import { claimKey, fetchSinglesOffers } from "@/app/lib/singlesOfferOrder";
 import { PREVIEW_COOKIE, isEverydaySite, resolveSalePhase } from "@/app/lib/sale";
 
 export const runtime = "nodejs";
 
-const fail = (error: string, status: number, extra: object = {}) =>
-  NextResponse.json({ error, ...extra }, { status });
+const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
 /**
  * Checkout for a singles thank-you page offer. The browser only says which
- * order and which offer: products and price are worked out here from what
- * Stripe says the order paid.
+ * order, which offer and (for extras) which products: what's allowed and the
+ * price are worked out here from what Stripe says about the order.
  */
 export async function POST(req: NextRequest) {
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) return fail("Checkout is not configured.", 500);
 
-  let body: { sessionId?: unknown; kind?: unknown } = {};
+  let body: { sessionId?: unknown; kind?: unknown; slugs?: unknown; expectedPct?: unknown } = {};
   try {
     body = (await req.json()) as typeof body;
   } catch {
     return fail("Invalid JSON body.", 400);
   }
   const kind: SinglesOfferKind | null =
-    body.kind === "upgrade" || body.kind === "match" ? body.kind : null;
+    body.kind === "upgrade" || body.kind === "extras" ? body.kind : null;
   if (!kind || typeof body.sessionId !== "string") return fail("Unknown offer.", 400);
 
   const nowMs = Date.now();
@@ -40,14 +39,22 @@ export async function POST(req: NextRequest) {
   const offers = isEverydaySite(phase)
     ? await fetchSinglesOffers(stripe, body.sessionId, nowMs)
     : null;
-  const items =
-    kind === "upgrade"
-      ? offers?.upgrade?.add
-      : offers?.match
-        ? [{ slug: offers.match, quantity: 1 }]
-        : undefined;
-  if (!offers || !items) {
-    return fail("This offer has ended or was already used.", 409, { offerEnded: true });
+  if (!offers || (kind === "upgrade" ? !offers.upgrade : offers.extras.length === 0)) {
+    return fail("This offer has ended or was already used.", 409);
+  }
+  let items: UpgradeOffer["add"];
+  if (kind === "upgrade") {
+    items = offers.upgrade!.add;
+  } else {
+    const wanted = Array.isArray(body.slugs) ? [...new Set<unknown>(body.slugs)] : [];
+    items = offers.extras.filter((s) => wanted.includes(s)).map((slug) => ({ slug, quantity: 1 }));
+    if (items.length === 0 || items.length !== wanted.length) {
+      return fail("Please choose from the products in this offer.", 400);
+    }
+    // Never charge more than the page showed.
+    if (typeof body.expectedPct === "number" && body.expectedPct > offers.extrasPct) {
+      return fail("This price has changed. Please refresh the page.", 409);
+    }
   }
 
   try {
@@ -80,7 +87,10 @@ export async function POST(req: NextRequest) {
         name: "POWER CUT\u2122 upgrade",
       };
     } else {
-      discount = { percent_off: MATCH_PCT, name: `Thank-you offer (${MATCH_PCT}% off)` };
+      discount = {
+        percent_off: offers.extrasPct,
+        name: `Thank-you offer (${offers.extrasPct}% off)`,
+      };
     }
     const coupon = await stripe.coupons.create({
       ...discount,

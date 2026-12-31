@@ -6,11 +6,11 @@ import { formatRemaining } from "@/app/components/SaleUrgency";
 import { product, type ProductSlug } from "@/app/lib/bfStacks";
 import { formatUsd } from "@/app/lib/money";
 import { pctOff } from "@/app/lib/sale";
-import { MATCH_PCT, type SinglesOfferKind, type UpgradeOffer } from "@/app/lib/singlesOffer";
+import { FIRST_ORDER_PCT, type SinglesOfferKind, type UpgradeOffer } from "@/app/lib/singlesOffer";
 import { useOfferCountdown } from "@/app/lib/useOfferCountdown";
 import { useOnPageRestore } from "@/app/lib/useOnPageRestore";
 
-/** Why the suggested product is worth adding. */
+/** Why each product is worth adding. */
 const WHY: Record<ProductSlug, string> = {
   retatrutide: "",
   "cjc-ipamorelin": "Build and keep lean muscle",
@@ -30,35 +30,45 @@ function track(event: string, props: Record<string, unknown>) {
 
 /**
  * Singles thank-you page, for 24 hours from payment: finish the POWER CUT™ for
- * the difference, and/or one matching product at 30% off. The server works
+ * the difference, and/or add products they didn't buy at 30% off
+ * (20% for returning customers). The server works
  * out the products and price again at checkout.
  */
 export function SinglesOffers({
   sessionId,
   upgrade,
-  match,
+  extras,
+  extrasPct,
   endsAtMs,
   serverNowMs,
 }: {
   sessionId: string;
   upgrade: UpgradeOffer | null;
-  match: ProductSlug | null;
+  extras: ProductSlug[];
+  extrasPct: number;
   endsAtMs: number;
   serverNowMs: number;
 }) {
   const msLeft = useOfferCountdown(endsAtMs, serverNowMs);
   const [submitting, setSubmitting] = useState<SinglesOfferKind | null>(null);
+  // Start with the best match ticked; nothing is bought until they tap.
+  const [picked, setPicked] = useState<ProductSlug[]>(extras.slice(0, 1));
   const [error, setError] = useState<string | null>(null);
   // Tapping Back from Stripe restores this page as it was left.
   useOnPageRestore(useCallback(() => setSubmitting(null), []));
 
   const upgradeCents = upgrade?.priceCents ?? null;
+  const firstOrder = extrasPct === FIRST_ORDER_PCT;
   const viewed = useRef(false);
   useEffect(() => {
     if (viewed.current) return;
     viewed.current = true;
-    track("singles_offer_view", { upgrade_cents: upgradeCents, match });
-  }, [upgradeCents, match]);
+    track("singles_offer_view", {
+      upgrade_cents: upgradeCents,
+      extras_pct: extrasPct,
+      first_order: firstOrder,
+    });
+  }, [upgradeCents, extrasPct, firstOrder]);
 
   if (msLeft <= 0) return null;
 
@@ -66,21 +76,27 @@ export function SinglesOffers({
     (n, a) => n + product(a.slug).priceCents * a.quantity,
     0,
   );
-  const matchCents = match ? pctOff(product(match).priceCents, MATCH_PCT) : 0;
+  const extrasList = picked.reduce((n, s) => n + product(s).priceCents, 0);
+  const extrasCents = pctOff(extrasList, extrasPct);
 
   async function checkout(kind: SinglesOfferKind) {
     setError(null);
     setSubmitting(kind);
     track("singles_offer_checkout", {
       kind,
-      match: kind === "match" ? match : null,
-      total_cents: kind === "upgrade" ? upgradeCents : matchCents,
+      products: kind === "extras" ? picked : null,
+      extras_pct: kind === "extras" ? extrasPct : null,
+      total_cents: kind === "upgrade" ? upgradeCents : extrasCents,
     });
     try {
       const res = await fetch("/api/singles-offer", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId, kind }),
+        body: JSON.stringify({
+          sessionId,
+          kind,
+          ...(kind === "extras" ? { slugs: picked, expectedPct: extrasPct } : {}),
+        }),
       });
       const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
       if (!res.ok || !data.url) {
@@ -177,56 +193,83 @@ export function SinglesOffers({
           </>
         )}
 
-        {match && (
+        {extras.length > 0 && (
           <>
             {upgrade ? (
               <p className="mt-8 text-center text-xs font-extrabold uppercase tracking-[0.2em] text-white/60">
-                Or add just one thing
+                Or add any of these at {extrasPct}% off
               </p>
             ) : (
               <>
                 <h2 className="mt-2 text-balance text-3xl sm:text-4xl font-black tracking-tight">
-                  Add {product(match).name.replace(/-/g, "\u2011")} at {MATCH_PCT}% off
+                  Complete your stack at {extrasPct}% off
                 </h2>
-                <p className="mt-2 text-white/70">It pairs well with what you just ordered.</p>
+                <p className="mt-2 text-white/70">Add any of these to what you just ordered.</p>
                 {timer}
               </>
             )}
-            <div className="mt-3 rounded-2xl border-2 border-white/15 bg-white/5 p-4">
-              <div className="flex items-center gap-4">
-                <img
-                  src={product(match).image}
-                  alt=""
-                  aria-hidden="true"
-                  className="h-16 w-16 flex-shrink-0 rounded-xl bg-white object-contain"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
-                    {WHY[match]}
-                  </p>
-                  <p className="font-extrabold leading-tight">{product(match).name}</p>
-                  <p className="text-sm text-white/60">{product(match).dose}</p>
-                </div>
-                <p className="flex-shrink-0 text-right tabular-nums">
-                  <span className="block text-sm text-white/40 line-through">{product(match).price}</span>
-                  <span className="block text-lg font-black">{formatUsd(matchCents)}</span>
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => checkout("match")}
-                disabled={submitting !== null}
-                className={`mt-4 w-full rounded-2xl py-3.5 text-base font-black disabled:opacity-60 ${
-                  upgrade
-                    ? "border-2 border-[var(--accent)] text-[var(--accent)] hover:bg-[var(--accent)]/10"
-                    : "bg-[var(--accent)] text-[#0b0f1a] hover:opacity-90"
-                }`}
-              >
-                {submitting === "match"
-                  ? "Redirecting…"
-                  : `Add it for ${formatUsd(matchCents)} (${MATCH_PCT}% off)`}
-              </button>
+            {firstOrder && (
+              <p className={`mt-2 text-xs font-bold text-[var(--accent)] ${upgrade ? "text-center" : ""}`}>
+                New customer offer. First order only.
+              </p>
+            )}
+            <div className="mt-3 space-y-2.5">
+              {extras.map((slug) => {
+                const p = product(slug);
+                const on = picked.includes(slug);
+                return (
+                  <label
+                    key={slug}
+                    className={`flex cursor-pointer items-center gap-3 rounded-2xl border-2 p-3 ${
+                      on ? "border-[var(--accent)] bg-white/10" : "border-white/15 bg-white/5"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      onChange={() =>
+                        setPicked((all) => (on ? all.filter((s) => s !== slug) : [...all, slug]))
+                      }
+                      className="h-5 w-5 flex-shrink-0 accent-[var(--accent)]"
+                    />
+                    <img
+                      src={p.image}
+                      alt=""
+                      aria-hidden="true"
+                      className="h-14 w-14 flex-shrink-0 rounded-xl bg-white object-contain"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-extrabold leading-tight">{p.name}</span>
+                      <span className="block text-xs text-white/60">
+                        {p.dose} · {WHY[slug]}
+                      </span>
+                    </span>
+                    <span className="flex-shrink-0 text-right tabular-nums">
+                      <span className="block text-xs text-white/40 line-through">{p.price}</span>
+                      <span className="block font-black">
+                        {formatUsd(pctOff(p.priceCents, extrasPct))}
+                      </span>
+                    </span>
+                  </label>
+                );
+              })}
             </div>
+            <button
+              type="button"
+              onClick={() => checkout("extras")}
+              disabled={submitting !== null || picked.length === 0}
+              className={`mt-4 w-full rounded-2xl py-3.5 text-base font-black disabled:opacity-50 ${
+                upgrade
+                  ? "border-2 border-[var(--accent)] text-[var(--accent)] hover:bg-[var(--accent)]/10"
+                  : "bg-[var(--accent)] text-[#0b0f1a] hover:opacity-90"
+              }`}
+            >
+              {submitting === "extras"
+                ? "Redirecting…"
+                : picked.length === 0
+                  ? "Choose a product above"
+                  : `Add ${picked.length} vial${picked.length === 1 ? "" : "s"} for ${formatUsd(extrasCents)} (save ${formatUsd(extrasList - extrasCents)})`}
+            </button>
           </>
         )}
 

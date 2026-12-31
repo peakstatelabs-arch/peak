@@ -1,14 +1,17 @@
 // Thank-you page offers after a singles order, open for 24 hours from payment:
 //  1. Upgrade to the POWER CUT™: ship the missing vials for $599 minus what
 //     they already paid for the Reta / CJC / BPC vials that count toward it.
-//  2. One matching product at 30% off (1 vial, never Retatrutide).
+//  2. Any product they didn't buy (1 vial of each, never Retatrutide): 30% off
+//     on a first order, 20% for returning customers.
 // Pure rules, shared by the page and the checkout route.
 
 import { SINGLES_PRICE_IDS, type SinglesProductSlug } from "../singles/cart/priceCatalog";
 import { KIT_PRICE_IDS, VIALS_PER_KIT, kitsPriceCents } from "./powerCutKit";
 
-export const MATCH_PCT = 30;
-export type SinglesOfferKind = "upgrade" | "match";
+export const FIRST_ORDER_PCT = 30;
+/** Returning customers: no better than the everyday 4+ vial price. */
+export const RETURNING_PCT = 20;
+export type SinglesOfferKind = "upgrade" | "extras";
 
 /** A paid order line; paidCents is after discounts, for the whole line. */
 export type PaidLine = { priceId: string; quantity: number; paidCents: number };
@@ -46,6 +49,7 @@ export function upgradeOffer(lines: PaidLine[]): UpgradeOffer | null {
 /** Best matches first, by the main product they bought. */
 const MATCHES: { bought: SinglesProductSlug; suggest: SinglesProductSlug[] }[] = [
   { bought: "retatrutide", suggest: ["cjc-ipamorelin", "bpc-tb500", "nad", "ghk-cu", "kpv"] },
+  // Each row lists every other product except Retatrutide.
   { bought: "cjc-ipamorelin", suggest: ["nad", "bpc-tb500", "ghk-cu", "kpv"] },
   { bought: "bpc-tb500", suggest: ["kpv", "ghk-cu", "nad", "cjc-ipamorelin"] },
   { bought: "ghk-cu", suggest: ["bpc-tb500", "kpv", "nad", "cjc-ipamorelin"] },
@@ -53,9 +57,9 @@ const MATCHES: { bought: SinglesProductSlug; suggest: SinglesProductSlug[] }[] =
   { bought: "nad", suggest: ["bpc-tb500", "cjc-ipamorelin", "ghk-cu", "kpv"] },
 ];
 
-/** The one product to suggest: the best match they didn't buy, or null. */
-export function matchOffer(lines: PaidLine[]): SinglesProductSlug | null {
+/** Everything they didn't buy (never Retatrutide), best match first. */
+export function extrasOffer(lines: PaidLine[]): SinglesProductSlug[] {
   const owned = new Set(lines.map((l) => SLUG_OF.get(l.priceId)));
   const row = MATCHES.find((m) => owned.has(m.bought));
-  return row?.suggest.find((s) => !owned.has(s)) ?? null;
+  return row?.suggest.filter((s) => !owned.has(s)) ?? [];
 }

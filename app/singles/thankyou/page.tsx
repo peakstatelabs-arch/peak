@@ -205,8 +205,8 @@ export default async function SinglesThankYouPage({
   const builtPowerCut = (order?.kits ?? 0) > 0;
   const powerCutOrder =
     builtPowerCut && session_id ? await fetchPowerCutOrder(session_id, "singles") : null;
-  // Plain singles order: finish the POWER CUT™ for the difference, or add one
-  // matching product at 30% off, for 24 hours.
+  // Plain singles order: finish the POWER CUT™ for the difference, or add
+  // anything they didn't buy at 30% off (20% if they've ordered before).
   const offers =
     order && !builtPowerCut && session_id && isEverydaySite(await getSalePhase())
       ? await fetchSinglesOffers(new Stripe(process.env.STRIPE_SECRET_KEY!), session_id, nowMs())
@@ -302,7 +302,8 @@ export default async function SinglesThankYouPage({
           <SinglesOffers
             sessionId={offers.sessionId}
             upgrade={offers.upgrade}
-            match={offers.match}
+            extras={offers.extras}
+            extrasPct={offers.extrasPct}
             endsAtMs={offers.endsAtMs}
             serverNowMs={nowMs()}
           />

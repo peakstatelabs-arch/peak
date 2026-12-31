@@ -8,11 +8,14 @@ async function main() {
 
 type Call = { fn: string; params: any };
 const calls: Call[] = [];
+/** Earlier orders, for the first-order check. */
+const past: { email: string; created: number; account: string; payment_status: string }[] = [];
 /** Paid singles orders for the thank-you offers, by session id. */
 const orders: Record<string, any> = {};
 const PRODUCT = (priceId: string) => `prod_${priceId}`;
 
 class FakeStripe {
+  constructor(private key: string) {}
   prices = { retrieve: async (id: string) => ({ id, currency: "usd", unit_amount: LIST[id], product: PRODUCT(id) }) };
   coupons = {
     retrieve: async (id: string) => ({ id, valid: true }),
@@ -32,6 +35,10 @@ class FakeStripe {
   };
   checkout = {
     sessions: {
+      // Earlier orders by email; "pc:" entries live in the POWER CUT account.
+      list: async (params: any) => ({
+        data: past.filter((x) => x.email === params.customer_details.email && x.created < params.created.lt && x.account === this.key),
+      }),
       expire: async (id: string) => {
         calls.push({ fn: "sessions.expire", params: id });
         orders[id].status = "expired";
@@ -398,7 +405,7 @@ await t("build-your-own POWER CUT nudges", async () => {
   }
 });
 
-await t("singles thank-you offers: upgrade for the difference, one 30% match, once each, 24h", async () => {
+await t("singles thank-you offers: upgrade for the difference, 30% extras on a first order, once each, 24h", async () => {
   const so = await import("../app/lib/singlesOffer");
   const { POST: OFFER } = await import("../app/api/singles-offer/route");
   const H = 3600e3;
@@ -410,6 +417,7 @@ await t("singles thank-you offers: upgrade for the difference, one 30% match, on
     const p = sale.priceCart(lines, false, true);
     const id = `cs_order_${++n}`;
     orders[id] = {
+      created: (now - (o.ago ?? H)) / 1000 - 300,
       id, status: "complete", payment_status: o.paid === false ? "unpaid" : "paid", metadata: o.meta ?? {},
       customer_details: { email: "buyer@example.com" },
       line_items: { data: lines.map((l, i) => ({ price: { id: l.priceId }, quantity: l.quantity, amount_total: Math.round(p.lineCents[i] * (1 - (o.pct ?? 0) / 100)) })) },
@@ -417,9 +425,9 @@ await t("singles thank-you offers: upgrade for the difference, one 30% match, on
     };
     return id;
   };
-  const go = async (sessionId: string, kind: string) => {
+  const go = async (sessionId: string, kind: string, slugs?: string[], expectedPct?: number) => {
     calls.length = 0;
-    const res = await at(AFTER, () => OFFER(new NextRequest("http://localhost/api/singles-offer", { method: "POST", body: JSON.stringify({ sessionId, kind }) })));
+    const res = await at(AFTER, () => OFFER(new NextRequest("http://localhost/api/singles-offer", { method: "POST", body: JSON.stringify({ sessionId, kind, slugs, expectedPct }) })));
     const s = calls.find((c) => c.fn === "sessions.create")?.params;
     const c = calls.find((x) => x.fn === "coupons.create")?.params;
     const list = s?.line_items.reduce((a: number, l: any) => a + LIST[l.price] * l.quantity, 0);
@@ -450,6 +458,11 @@ await t("singles thank-you offers: upgrade for the difference, one 30% match, on
   for (let a = 0; a <= 4; a++) for (let c = 0; c <= 4; c++) for (let b = 0; b <= 4; b++) for (const g of [0, 1]) {
     const items = ([[R, a], [CJC, c], [BPC, b], [GHK, g]] as Item[]).filter((x) => x[1] > 0);
     if (!items.length) continue;
+    // Extras: everything they didn't buy except Reta, no repeats.
+    const ex = so.extrasOffer(items.map(([priceId, quantity]) => ({ priceId, quantity, paidCents: 1 })));
+    const rest = (Object.keys(SINGLES_PRICE_IDS) as (keyof typeof SINGLES_PRICE_IDS)[])
+      .filter((s) => s !== "retatrutide" && !items.some(([pid]) => pid === SINGLES_PRICE_IDS[s]));
+    assert.deepEqual([...ex].sort(), rest.sort());
     const p = sale.priceCart(items.map(([priceId, quantity]) => ({ priceId, quantity, unitPriceCents: LIST[priceId] })), false, true);
     const lines = items.map(([priceId, quantity], i) => ({ priceId, quantity, paidCents: p.lineCents[i] }));
     const u = so.upgradeOffer(lines);
@@ -463,19 +476,34 @@ await t("singles thank-you offers: upgrade for the difference, one 30% match, on
     assert.equal(u!.priceCents + u!.creditCents, 59900);
     const list = u!.add.reduce((x, y) => x + LIST[SINGLES_PRICE_IDS[y.slug]] * y.quantity, 0);
     assert.ok(u!.priceCents <= list * 0.65, `${a}/${c}/${b}: ${u!.priceCents} of ${list}`);
-    const m = so.matchOffer(lines);
-    assert.notEqual(m, "retatrutide");
-    assert.ok(!m || !items.some(([id]) => id === SINGLES_PRICE_IDS[m]));
   }
   assert.ok(overpaid > 0);
-  // The match.
-  const match = (items: Item[]) => so.matchOffer(items.map(([priceId, quantity]) => ({ priceId, quantity, paidCents: 1 })));
-  assert.deepEqual([[[R, 1]], [[CJC, 1]], [[BPC, 1], [CJC, 1]], [[BPC, 1]], [[GHK, 1]], [[KPV, 1]], [[NAD, 1]], [[R, 1], [CJC, 1]]].map((x) => match(x as Item[])),
-    ["cjc-ipamorelin", "nad", "nad", "kpv", "bpc-tb500", "bpc-tb500", "bpc-tb500", "bpc-tb500"]);
-  let r = await go(order([[R, 1]]), "match");
+  // First order: 30% off anything they didn't buy, 1 vial each.
+  let r = await go(order([[R, 1]]), "extras", ["cjc-ipamorelin"], 30);
   assert.equal(r.total, 7350);
-  assert.equal(r.s.line_items[0].quantity, 1);
   assert.equal(r.s.metadata.powercut_kits, undefined);
+  r = await go(order([[R, 1]]), "extras", ["cjc-ipamorelin", "bpc-tb500", "nad", "ghk-cu", "kpv"], 30);
+  assert.equal(r.total, 37450);
+  assert.ok(r.s.line_items.every((l: any) => l.quantity === 1));
+  for (const bad of [["retatrutide"], ["kpv", "retatrutide"], ["nope"], [], undefined]) {
+    assert.equal((await go(order([[GHK, 1]]), "extras", bad as any)).status, 400);
+  }
+  assert.equal((await go(order([[GHK, 1]]), "extras", ["ghk-cu"])).status, 400); // already bought
+  // Returning customer (either account): 20%, and never more than the page showed.
+  for (const account of ["sk_test_mock", "rk_test_mock"]) {
+    past.length = 0;
+    past.push({ email: "buyer@example.com", created: now / 1000 - 40 * 86400, account, payment_status: "paid" });
+    r = await go(order([[R, 1]]), "extras", ["cjc-ipamorelin"], 20);
+    assert.equal(r.total, 8400);
+    assert.equal((await go(order([[R, 1]]), "extras", ["cjc-ipamorelin"], 30)).status, 409);
+    assert.equal((await go(order([[R, 1]]), "upgrade")).total, 38400); // upgrade is for everyone
+  }
+  // Unpaid, or placed after this order: still a first order.
+  past.length = 0;
+  past.push({ email: "buyer@example.com", created: now / 1000 - 40 * 86400, account: "sk_test_mock", payment_status: "unpaid" });
+  past.push({ email: "buyer@example.com", created: now / 1000 - 60, account: "sk_test_mock", payment_status: "paid" });
+  assert.equal((await go(order([[R, 1]]), "extras", ["cjc-ipamorelin"], 30)).total, 7350);
+  past.length = 0;
   assert.equal((await go(order([[GHK, 1]]), "upgrade")).status, 409); // nothing to put toward a kit
   // Once per order: reopening closes the earlier checkout; paid = used up.
   const id = order([[R, 2]]);
@@ -486,9 +514,9 @@ await t("singles thank-you offers: upgrade for the difference, one 30% match, on
   assert.equal(calls.filter((c) => c.fn === "sessions.expire").length, 1);
   orders.cs_test.status = "complete";
   assert.equal((await go(id, "upgrade")).status, 409);
-  assert.equal((await go(id, "match")).status, 200); // the other offer still stands
+  assert.equal((await go(id, "extras", ["kpv"])).status, 200); // the other offer still stands
   // No offer: too late, unpaid, refunded, or an order with/from another offer.
-  for (const o of [{ ago: 24 * H }, { paid: false }, { refunded: 100 }, { meta: { singles_offer: "match" } }, { meta: { powercut_addon: "true" } }, { meta: { powercut_kits: "1" } }]) {
+  for (const o of [{ ago: 24 * H }, { paid: false }, { refunded: 100 }, { meta: { singles_offer: "extras" } }, { meta: { powercut_addon: "true" } }, { meta: { powercut_kits: "1" } }]) {
     assert.equal((await go(order([[R, 1]], o), "upgrade")).status, 409);
   }
   assert.equal((await go("nope", "upgrade")).status, 409);

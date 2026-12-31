@@ -1,7 +1,9 @@
-import type Stripe from "stripe";
+import Stripe from "stripe";
 import { addonEndsAtMs } from "./powerCutAddon";
 import {
-  matchOffer,
+  FIRST_ORDER_PCT,
+  RETURNING_PCT,
+  extrasOffer,
   upgradeOffer,
   type PaidLine,
   type SinglesOfferKind,
@@ -16,13 +18,46 @@ export type SinglesOfferState = {
   email?: string;
   endsAtMs: number;
   upgrade: UpgradeOffer | null;
-  match: SinglesProductSlug | null;
+  /** Products they can add (1 vial each), best match first. */
+  extras: SinglesProductSlug[];
+  /** Percent off the extras: higher on a first order. */
+  extrasPct: number;
   /** The order's PaymentIntent: remembers the checkout opened per offer. */
   paymentIntent: Stripe.PaymentIntent;
 };
 
 /** Key on the order's PaymentIntent holding the checkout opened for an offer. */
 export const claimKey = (kind: SinglesOfferKind) => `thankyou_${kind}_session`;
+
+/**
+ * True when this email paid for an earlier order, singles or POWER CUT™ (two
+ * Stripe accounts). If an account can't be searched it counts as no earlier
+ * order there: better a rare extra 10% off than a new customer turned away.
+ */
+export async function orderedBefore(email: string, beforeSec: number): Promise<boolean> {
+  const keys = [process.env.STRIPE_SECRET_KEY, process.env.STRIPE_POWERCUT_SECRET_KEY];
+  const emails = [...new Set([email, email.toLowerCase()])];
+  const found = await Promise.all(
+    keys.flatMap((key) =>
+      emails.map(async (e) => {
+        if (!key) return false;
+        try {
+          const list = await new Stripe(key).checkout.sessions.list({
+            customer_details: { email: e },
+            created: { lt: beforeSec },
+            status: "complete",
+            limit: 100,
+          });
+          return list.data.some((s) => s.payment_status === "paid");
+        } catch (err) {
+          console.error("orderedBefore error:", err);
+          return false;
+        }
+      }),
+    ),
+  );
+  return found.includes(true);
+}
 
 /**
  * Offers still open for this order, or null: unpaid, refunded, past 24 hours,
@@ -58,16 +93,22 @@ export async function fetchSinglesOffers(
       const id = pi.metadata?.[claimKey(kind)];
       return id ? (await stripe.checkout.sessions.retrieve(id)).status === "complete" : false;
     };
-    const [upgradeUsed, matchUsed] = await Promise.all([used("upgrade"), used("match")]);
+    const email = session.customer_details?.email ?? undefined;
+    const [upgradeUsed, extrasUsed, returning] = await Promise.all([
+      used("upgrade"),
+      used("extras"),
+      email ? orderedBefore(email, session.created) : false,
+    ]);
     const upgrade = upgradeUsed ? null : upgradeOffer(lines);
-    const match = matchUsed ? null : matchOffer(lines);
-    if (!upgrade && !match) return null;
+    const extras = extrasUsed ? [] : extrasOffer(lines);
+    if (!upgrade && extras.length === 0) return null;
     return {
       sessionId: session.id,
-      email: session.customer_details?.email ?? undefined,
+      email,
       endsAtMs,
       upgrade,
-      match,
+      extras,
+      extrasPct: returning ? RETURNING_PCT : FIRST_ORDER_PCT,
       paymentIntent: pi,
     };
   } catch (err) {
