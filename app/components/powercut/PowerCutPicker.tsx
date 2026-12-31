@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import posthog from "posthog-js";
 import { formatUsd, fourPayments } from "@/app/lib/money";
 import {
@@ -9,9 +9,18 @@ import {
   withPromoCode,
 } from "@/app/lib/sale";
 import { useSaleStatus, type SaleStatus } from "@/app/lib/useSaleStatus";
-import { ADDONS, PRODUCT_CUTOUT, SHORT_NAME, type AddonKey } from "@/app/lib/bfStacks";
+import { ADDONS, PRODUCT_CUTOUT, SHORT_NAME, product, type AddonKey } from "@/app/lib/bfStacks";
 import { ADDON_PCT } from "@/app/lib/powerCutAddon";
 import { powerCutPrice } from "@/app/lib/powerCutPricing";
+import {
+  BUNDLE_EXTRA_PCT,
+  bundleExtra,
+  bundleExtraVials,
+  bundlePrice,
+  type BundleExtra,
+  type BundleTier,
+} from "@/app/lib/powerCutBundle";
+import { useOnPageRestore } from "@/app/lib/useOnPageRestore";
 import { pingCartEvent } from "@/app/lib/trackAddToCart";
 import { RetaPreorderBadge } from "@/app/components/reta/RetaPreorderBadge";
 import { RETA_SHIP_DATE, isRetaPreorder } from "@/app/lib/retaPreorder";
@@ -116,6 +125,126 @@ function ClaimButton({
   );
 }
 
+/** The affiliate referral Rewardful remembers for this visitor, if any. */
+function rewardfulReferral(): string | undefined {
+  const w = window as unknown as { Rewardful?: { referral?: unknown } };
+  return typeof w.Rewardful?.referral === "string" ? w.Rewardful.referral : undefined;
+}
+
+type Bundle = { addon: AddonKey; extra: BundleExtra; tier: BundleTier };
+
+/**
+ * Quiz bundle: the POWER CUT™ and the product for their extra goal in one
+ * checkout, or just the POWER CUT™ through its usual Payment Link.
+ */
+function BundleButtons({ tier, bundle, big }: { tier: PcTier; bundle: Bundle; big?: boolean }) {
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Tapping Back from Stripe restores this page as it was left.
+  useOnPageRestore(useCallback(() => setSubmitting(false), []));
+  const price = bundlePrice(bundle.tier, bundle.extra.slug);
+  const name = SHORT_NAME[bundle.extra.slug];
+
+  function report(choice: "with_extra" | "powercut_only") {
+    const withExtra = choice === "with_extra";
+    const cents = withExtra ? price.price : price.kitCents;
+    track("bf_powercut_checkout", {
+      tier: tier.id,
+      choice,
+      extra: bundle.extra.slug,
+      total_cents: cents,
+    });
+    pingCartEvent({
+      funnel: "powercut",
+      product: withExtra ? `POWER CUT™ Stack + ${name}` : "POWER CUT™ Stack",
+      tier: tier.name,
+      tier_id: tier.id,
+      price: formatUsd(cents),
+      source: "powercut_page",
+    });
+  }
+
+  async function checkout() {
+    setError(null);
+    setSubmitting(true);
+    report("with_extra");
+    try {
+      const res = await fetch("/api/powercut-bundle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tier: bundle.tier,
+          addon: bundle.addon,
+          referral: rewardfulReferral(),
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
+      if (res.ok && data.url) {
+        window.location.assign(data.url);
+        return;
+      }
+      setError(data.error || "Something went wrong. Please try again.");
+    } catch {
+      setError("Network error. Please try again in a moment.");
+    }
+    setSubmitting(false);
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={checkout}
+        disabled={submitting}
+        className={`flex w-full items-center justify-center whitespace-nowrap rounded-2xl bg-[var(--accent)] px-4 font-black text-[#0b0f1a] hover:opacity-90 disabled:opacity-60 ${big ? "h-16 text-lg sm:text-xl" : "h-14 text-base sm:text-lg"}`}
+      >
+        {submitting ? "Redirecting…" : "Claim my full stack →"}
+      </button>
+      {error && (
+        <p role="alert" className="mt-2 text-center text-sm font-semibold text-red-400">
+          {error}
+        </p>
+      )}
+      <a
+        href={tier.stripeUrl}
+        data-rewardful
+        onClick={() => report("powercut_only")}
+        className="mt-3 block py-1 text-center text-sm font-semibold text-white/70 underline underline-offset-4 hover:text-white"
+      >
+        Just the POWER CUT&trade; for {formatUsd(price.kitCents)}
+      </a>
+      {isRetaPreorder() && (
+        <p className="mt-1 text-center text-xs font-semibold text-white/75">
+          Pre-order: your full kit ships {RETA_SHIP_DATE}.
+        </p>
+      )}
+    </>
+  );
+}
+
+/** How a bundle price splits: the kit, then the discounted extra. */
+function BundleSplit({ bundle }: { bundle: Bundle }) {
+  const b = bundlePrice(bundle.tier, bundle.extra.slug);
+  return (
+    <dl className="mt-3 space-y-1 text-sm tabular-nums text-white/80">
+      <div className="flex justify-between gap-3">
+        <dt>POWER CUT&trade; ({bundle.tier * 6} vials)</dt>
+        <dd className="font-bold text-white">{formatUsd(b.kitCents)}</dd>
+      </div>
+      <div className="flex justify-between gap-3">
+        <dt>
+          {b.extraVials} vials of {SHORT_NAME[bundle.extra.slug]}{" "}
+          <span className="font-bold text-[var(--accent)]">{BUNDLE_EXTRA_PCT}% off</span>
+        </dt>
+        <dd className="font-bold text-white">
+          <span className="mr-1.5 font-normal text-white/40 line-through">{formatUsd(b.extraList)}</span>
+          {formatUsd(b.extraCents)}
+        </dd>
+      </div>
+    </dl>
+  );
+}
+
 /**
  * The BF POWER CUT™ offer: the recommended tier (what's inside, price, claim
  * button), then the other two tiers, each expandable to its full breakdown.
@@ -138,7 +267,15 @@ export function PowerCutPicker({
   const main = tiers.find((t) => t.id === IDS[tier - 1]) ?? tiers[1];
   // The everyday site that follows the sale: regular prices, no promo code.
   const everyday = sale.phase === "new";
-  const p = priceOf({ id: main.id, live: sale.live, everyday });
+  // Their extra goal's product goes in the same checkout (everyday site only:
+  // during a sale the POWER CUT™ is sold on its own, with its promo code).
+  const extra = everyday ? bundleExtra(addon) : null;
+  const bundleFor = (n: BundleTier): Bundle | null =>
+    extra && addon ? { addon, extra, tier: n } : null;
+  const bundle = bundleFor(tier);
+  const p = extra
+    ? bundlePrice(tier, extra.slug)
+    : priceOf({ id: main.id, live: sale.live, everyday });
   const others = tiers.filter((t) => t.id !== main.id);
 
   return (
@@ -151,15 +288,18 @@ export function PowerCutPicker({
       <RetaPreorderBadge size="md" className={fromQuiz ? "mt-3" : ""} />
       <h1 className="mt-3 text-3xl sm:text-5xl font-black tracking-tight leading-tight">
         {fromQuiz ? "Your Stack: " : ""}
-        {cyclesLabel(tier)}
+        {extra
+          ? `${tier === 1 ? "POWER CUT™" : `${COUNT[tier - 1]} POWER CUT™ Cycles`} + ${extra.title} (${tier * 10} weeks)`
+          : cyclesLabel(tier)}
       </h1>
       <p className="mt-3 text-base sm:text-lg text-white/75">
-        Burn fat and build lean muscle at the same time — three peptides in one
-        structured 10-week system, with 1-on-1 coaching included.
+        {extra
+          ? `Burn fat and build lean muscle at the same time, with ${SHORT_NAME[extra.slug]} added for ${extra.why}. 1-on-1 coaching included.`
+          : "Burn fat and build lean muscle at the same time — three peptides in one structured 10-week system, with 1-on-1 coaching included."}
       </p>
 
-      {/* What's inside: the three peptides, how many vials, how long */}
-      <div className="mt-6 grid grid-cols-3 gap-2 sm:gap-3">
+      {/* What's inside: the peptides, how many vials, how long */}
+      <div className={`mt-6 grid gap-2 sm:gap-3 ${extra ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}>
         {PEPTIDES.map((slug) => (
           <div key={slug} className="rounded-2xl border border-white/10 bg-white/5 px-1.5 py-3 text-center">
             <img src={PRODUCT_CUTOUT[slug]} alt="" aria-hidden="true" className="mx-auto h-16 sm:h-20 w-auto object-contain" />
@@ -176,9 +316,25 @@ export function PowerCutPicker({
             <p className="text-[11px] text-white/50">{DOSE[slug]}</p>
           </div>
         ))}
+        {extra && (
+          <div className="relative rounded-2xl border-2 border-[var(--accent)] bg-[var(--accent)]/10 px-1.5 py-3 text-center">
+            <span className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-[var(--accent)] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wide text-[#0b0f1a]">
+              Added for you
+            </span>
+            <img src={PRODUCT_CUTOUT[extra.slug]} alt="" aria-hidden="true" className="mx-auto h-16 sm:h-20 w-auto object-contain" />
+            <p className="mt-2 text-lg font-black text-[var(--accent)]">
+              {bundleExtraVials(tier)} vials
+            </p>
+            <p className="text-[10.5px] sm:text-xs font-bold leading-tight tracking-tight text-white">
+              {SHORT_NAME[extra.slug]}
+            </p>
+            <p className="text-[11px] text-white/50">{product(extra.slug).dose}</p>
+            <p className="text-[11px] font-semibold text-[var(--accent)]">{extra.title}</p>
+          </div>
+        )}
       </div>
       <p className="mt-2 text-center text-sm font-semibold text-white/70">
-        {tier * 6} vials total · lasts {tier * 10} weeks
+        {tier * 6 + (extra ? bundleExtraVials(tier) : 0)} vials total · lasts {tier * 10} weeks
       </p>
 
       {/* Recommended card */}
@@ -186,6 +342,12 @@ export function PowerCutPicker({
         <p className="text-sm font-bold uppercase tracking-wider text-white/60">{main.name}</p>
         <p className="mt-1 text-base text-white/80">{main.subtitle}</p>
         <ul className="mt-4 space-y-2">
+          {extra && (
+            <li className="flex items-start gap-2.5 text-sm font-bold text-white">
+              <Check />
+              {bundleExtraVials(tier)} vials of {SHORT_NAME[extra.slug]} for {extra.why}
+            </li>
+          )}
           {main.features.map((f) => (
             <li key={f} className="flex items-start gap-2.5 text-sm text-white/90">
               <Check />
@@ -208,10 +370,15 @@ export function PowerCutPicker({
           or 4 interest-free payments of{" "}
           <span className="font-bold text-white">{fourPayments(p.price)}</span>
         </p>
+        {bundle && <BundleSplit bundle={bundle} />}
         <div className="mt-5">
-          <ClaimButton tier={main} live={sale.live} everyday={everyday} big />
+          {bundle ? (
+            <BundleButtons tier={main} bundle={bundle} big />
+          ) : (
+            <ClaimButton tier={main} live={sale.live} everyday={everyday} big />
+          )}
         </div>
-        {addon && (
+        {addon && !everyday && (
           <p className="mt-4 rounded-xl bg-white/5 px-4 py-3 text-sm text-white/80">
             {ADDONS[addon].emoji} Want {ADDONS[addon].label.toLowerCase()} too?
             Right after checkout you can add{" "}
@@ -233,8 +400,11 @@ export function PowerCutPicker({
       </p>
       <div className="mt-3 space-y-3">
         {others.map((t) => {
-          const n = IDS.indexOf(t.id as (typeof IDS)[number]) + 1;
-          const op = priceOf({ id: t.id, live: sale.live, everyday });
+          const n = (IDS.indexOf(t.id as (typeof IDS)[number]) + 1) as BundleTier;
+          const b = bundleFor(n);
+          const op = b
+            ? bundlePrice(n, b.extra.slug)
+            : priceOf({ id: t.id, live: sale.live, everyday });
           const isOpen = open === t.id;
           return (
             <div key={t.id} className="rounded-2xl border border-white/15 bg-white/5">
@@ -250,7 +420,8 @@ export function PowerCutPicker({
                 <span>
                   <span className="block text-base font-extrabold">{cyclesLabel(n)}</span>
                   <span className="block text-xs text-white/60">
-                    {t.name} · {n * 6} vials
+                    {t.name} · {n * 6 + (b ? bundleExtraVials(n) : 0)} vials
+                    {b ? `, ${SHORT_NAME[b.extra.slug]} included` : ""}
                   </span>
                   <RetaPreorderBadge size="xs" className="mt-1" />
                 </span>
@@ -287,8 +458,13 @@ export function PowerCutPicker({
                     or 4 interest-free payments of{" "}
                     <span className="font-bold text-white">{fourPayments(op.price)}</span>
                   </p>
+                  {b && <BundleSplit bundle={b} />}
                   <div className="mt-4">
-                    <ClaimButton tier={t} live={sale.live} everyday={everyday} />
+                    {b ? (
+                      <BundleButtons tier={t} bundle={b} />
+                    ) : (
+                      <ClaimButton tier={t} live={sale.live} everyday={everyday} />
+                    )}
                   </div>
                 </div>
               )}

@@ -2,7 +2,7 @@
 // already in the kit, for 24 hours from the moment the POWER CUT™ was paid,
 // then 20%. Pure rules, shared by the offer and the checkout route.
 
-import { SINGLES_PRICE_IDS, type SinglesProductSlug } from "../singles/cart/priceCatalog";
+import type { SinglesProductSlug } from "../singles/cart/priceCatalog";
 import { VIALS_PER_KIT, kitsPriceCents } from "./powerCutKit";
 
 export const ADDON_PCT = 40;
@@ -12,9 +12,6 @@ export const ADDON_WINDOW_MS = 24 * 3600 * 1000;
 
 /** The only products in the offer: nothing that's already in the kit. */
 export const ADDON_SLUGS: readonly SinglesProductSlug[] = ["ghk-cu", "nad", "kpv"];
-export const ADDON_PRICE_IDS: ReadonlySet<string> = new Set(
-  ADDON_SLUGS.map((s) => SINGLES_PRICE_IDS[s]),
-);
 
 /** Which Stripe account took the POWER CUT™ order. */
 export type PowerCutSource = "powercut" | "singles";

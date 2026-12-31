@@ -59,7 +59,7 @@ export type KitPricing = {
 };
 
 /** Kit pricing for (non-stack) lines, or null without a complete kit. */
-export function priceKits(lines: KitLine[]): KitPricing | null {
+export function priceKits(lines: KitLine[], extrasPct = KIT_EXTRAS_PCT): KitPricing | null {
   const qty = (id: string) =>
     lines.reduce((n, l) => (l.priceId === id ? n + l.quantity : n), 0);
   const kits = Math.floor(Math.min(...KIT_PRICE_IDS.map(qty)) / VIALS_PER_KIT);
@@ -77,7 +77,7 @@ export function priceKits(lines: KitLine[]): KitPricing | null {
   const extraList = split.reduce((n, s) => n + s.extra * s.unit, 0);
   const kitCents = kitsPriceCents(kits);
   const listCents = kitList + extraList;
-  const totalCents = kitCents + extraList - Math.round((extraList * KIT_EXTRAS_PCT) / 100);
+  const totalCents = kitCents + extraList - Math.round((extraList * extrasPct) / 100);
 
   // Spread over the lines by running total, so rounding never loses a cent.
   let exact = 0;
@@ -85,7 +85,7 @@ export function priceKits(lines: KitLine[]): KitPricing | null {
   const lineCents = split.map((s) => {
     exact +=
       (s.inKit * s.unit * kitCents) / kitList +
-      (s.extra * s.unit * (100 - KIT_EXTRAS_PCT)) / 100;
+      (s.extra * s.unit * (100 - extrasPct)) / 100;
     const cents = Math.round(exact) - given;
     given += cents;
     return cents;

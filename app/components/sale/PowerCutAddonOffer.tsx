@@ -37,7 +37,8 @@ function track(event: string, props: Record<string, unknown>) {
   }
 }
 
-const everyProduct = (n: number): Qty => Object.fromEntries(ADDON_SLUGS.map((s) => [s, n]));
+const everyProduct = (slugs: readonly ProductSlug[], n: number): Qty =>
+  Object.fromEntries(slugs.map((s) => [s, n]));
 
 function totals(qty: Qty, pct: number) {
   const list = ADDON_SLUGS.map((s) => ({ slug: s, n: qty[s] ?? 0 })).filter((l) => l.n > 0);
@@ -56,12 +57,15 @@ export function PowerCutAddonOffer({
   sessionId,
   source,
   kits,
+  quizExtra,
   endsAtMs,
   serverNowMs,
 }: {
   sessionId: string;
   source: PowerCutSource;
   kits: number;
+  /** Already bought with the POWER CUT™ (quiz bundle): not offered again. */
+  quizExtra?: string;
   /** When the 40% ends, and the server's clock when this page was built. */
   endsAtMs: number;
   serverNowMs: number;
@@ -80,6 +84,8 @@ export function PowerCutAddonOffer({
   const open = msLeft > 0 && !ended;
   const pct = open ? ADDON_PCT : ADDON_LATE_PCT;
   const limit = addonLimit(kits);
+  const offered = ADDON_SLUGS.filter((s) => s !== quizExtra);
+  const count = offered.length === 2 ? "two" : "three";
 
   const viewed = useRef(false);
   useEffect(() => {
@@ -96,7 +102,8 @@ export function PowerCutAddonOffer({
     } catch {
       // ignore
     }
-    if (!isAddonKey(key)) return;
+    // Already in their order: nothing to lead with.
+    if (!isAddonKey(key) || quizExtra) return;
     const quiz = ADDONS[key].products
       .filter((p) => ADDON_SLUGS.includes(p))
       .map((p) => ({ slug: p, label: `Your pick: ${ADDONS[key].label.toLowerCase()}` }));
@@ -104,10 +111,10 @@ export function PowerCutAddonOffer({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot read of the quiz pick from localStorage after mount
     setPicks([...quiz, ...PC_ADDON_PICKS.filter((p) => !quiz.some((q) => q.slug === p.slug))]);
     setQty(Object.fromEntries(quiz.map((q) => [q.slug, 1])));
-  }, []);
+  }, [quizExtra]);
 
-  const three = totals(everyProduct(1), pct);
-  const cover = totals(everyProduct(limit), pct);
+  const three = totals(everyProduct(offered, 1), pct);
+  const cover = totals(everyProduct(offered, limit), pct);
   const custom = totals(qty, pct);
 
   async function checkout(choice: Choice, t: ReturnType<typeof totals>) {
@@ -163,7 +170,7 @@ export function PowerCutAddonOffer({
         </h2>
         <p className="mt-2 text-white/70">
           {open
-            ? "Round out your results with the three products that aren\u2019t in your kit. Ships free"
+            ? `Round out your results with the ${count} products that aren\u2019t in your order. Ships free`
             : `Your ${ADDON_PCT}% offer has ended, but you can still add these at ${pct}% off. Ships free`}
           {isRetaPreorder() ? ` with your kit on ${RETA_SHIP_DATE}.` : "."}
         </p>
@@ -178,8 +185,8 @@ export function PowerCutAddonOffer({
 
         {/* The easy yes: one of each */}
         <div className="mt-6 rounded-3xl border-2 border-[var(--accent)] bg-white/5 p-5 sm:p-6">
-          <div className="grid grid-cols-3 gap-2 text-center">
-            {ADDON_SLUGS.map((s) => (
+          <div className={`grid gap-2 text-center ${offered.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}>
+            {offered.map((s) => (
               <div key={s}>
                 <img
                   src={product(s).image}
@@ -201,7 +208,7 @@ export function PowerCutAddonOffer({
               "Redirecting…"
             ) : (
               <>
-                Add all three for {formatUsd(three.price)}
+                Add {offered.length === 2 ? "both" : "all three"} for {formatUsd(three.price)}
                 <span className="block text-sm font-bold opacity-80">
                   Normally {formatUsd(three.full)} · you save {formatUsd(three.saves)}
                 </span>
@@ -237,7 +244,7 @@ export function PowerCutAddonOffer({
           Or pick your own
         </p>
         <div className="mt-3 space-y-3">
-          {picks.map((p) => {
+          {picks.filter((p) => p.slug !== quizExtra).map((p) => {
             const prod = product(p.slug);
             const q = qty[p.slug] ?? 0;
             return (

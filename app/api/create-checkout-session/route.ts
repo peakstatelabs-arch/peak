@@ -20,10 +20,11 @@ import {
   salePctForLines,
 } from "@/app/lib/sale";
 import { CHECKOUT_DEFAULTS, siteOrigin } from "@/app/lib/singlesCheckout";
+import { kitCheckoutParams } from "@/app/lib/kitCheckout";
 import { priceKits } from "@/app/lib/powerCutKit";
 import {
   ADDON_PCT,
-  ADDON_PRICE_IDS,
+  ADDON_SLUGS,
   addonEndsAtMs,
   addonLimit,
   addonPctAt,
@@ -179,9 +180,12 @@ export async function POST(req: NextRequest) {
       vials.set(l.priceId, (vials.get(l.priceId) ?? 0) + l.quantity);
     }
     const limit = addonLimit(order.kits);
-    if ([...vials].some(([id, n]) => !ADDON_PRICE_IDS.has(id) || n > limit)) {
+    const offered = new Set<string>(
+      ADDON_SLUGS.filter((s) => s !== order.quizExtra).map((s) => SINGLES_PRICE_IDS[s]),
+    );
+    if ([...vials].some(([id, n]) => !offered.has(id) || n > limit)) {
       return NextResponse.json(
-        { error: `This offer covers up to ${limit} each of GHK-Cu, NAD+ and KPV.` },
+        { error: `This offer covers up to ${limit} of each product shown on the page.` },
         { status: 400 },
       );
     }
@@ -268,46 +272,9 @@ export async function POST(req: NextRequest) {
     }
   } else if (hasKit) {
     try {
-      // Stripe's own unit prices, so the charge lands on exactly $599 / $1,019
-      // / $1,259 (+ extras). No promo codes on top: `discounts` rules them out.
-      const prices = await Promise.all(
-        discountable.map((l) => stripe.prices.retrieve(l.priceId)),
-      );
-      const kit = priceKits(
-        discountable.map((l, i) => {
-          const cents = prices[i].unit_amount;
-          if (cents === null) throw new Error("Missing unit price.");
-          return { ...l, unitPriceCents: cents };
-        }),
-      )!;
-      const coupon = await stripe.coupons.create({
-        amount_off: kit.discountCents,
-        currency: prices[0].currency,
-        duration: "once",
-        // Shown at checkout, on the receipt and on the thank-you page (max 40).
-        name: kit.extraVials > 0 ? "POWER CUT\u2122 price + 20% off extras" : "POWER CUT\u2122 price",
-        max_redemptions: 1,
-        redeem_by: Math.floor(nowMs / 1000) + 25 * 3600,
-        ...(hasStacks
-          ? {
-              applies_to: {
-                products: prices.map((p) =>
-                  typeof p.product === "string" ? p.product : p.product.id,
-                ),
-              },
-            }
-          : {}),
-      });
-      // Tag the order so it can be told apart from singles in Stripe / Zapier.
-      const metadata = {
-        powercut_kits: String(kit.kits),
-        powercut_extra_vials: String(kit.extraVials),
-      };
       sessionParams = {
         ...baseParams,
-        discounts: [{ coupon: coupon.id }],
-        metadata,
-        payment_intent_data: { metadata },
+        ...(await kitCheckoutParams(stripe, discountable, { nowMs, scoped: hasStacks })),
       };
     } catch (err) {
       // Never fall back to a higher price than the cart showed.

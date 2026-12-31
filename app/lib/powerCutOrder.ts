@@ -10,6 +10,8 @@ export type PowerCutOrder = {
   /** When it was paid; starts the 24-hour add-on offer. */
   paidAtMs: number;
   email?: string;
+  /** Product already bought with it (quiz bundle): left out of the offer. */
+  quizExtra?: string;
 };
 
 const KEY_ENV: Record<PowerCutSource, string> = {
@@ -64,6 +66,7 @@ export async function fetchPowerCutOrder(
     kits,
     paidAtMs: paidAt * 1000,
     email: session.customer_details?.email ?? undefined,
+    quizExtra: session.metadata?.powercut_quiz_extra || undefined,
   };
 }
 

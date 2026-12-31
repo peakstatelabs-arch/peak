@@ -293,6 +293,7 @@ export default async function SinglesThankYouPage({
             sessionId={powerCutOrder.sessionId}
             source={powerCutOrder.source}
             kits={powerCutOrder.kits}
+            quizExtra={powerCutOrder.quizExtra}
             endsAtMs={addonEndsAtMs(powerCutOrder.paidAtMs)}
             serverNowMs={nowMs()}
           />

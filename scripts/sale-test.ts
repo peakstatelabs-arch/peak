@@ -523,6 +523,59 @@ await t("singles thank-you offers: upgrade for the difference, 30% extras on a f
   assert.equal((await go(id, "free")).status, 400);
 });
 
+await t("quiz bundle: POWER CUT + extra in one checkout at 30% off, referral kept, not re-offered", async () => {
+  const pb = await import("../app/lib/powerCutBundle");
+  const { POST: BUNDLE } = await import("../app/api/powercut-bundle/route");
+  const go = async (body: object, iso = AFTER) => {
+    calls.length = 0;
+    const res = await at(iso, () => BUNDLE(new NextRequest("http://localhost/api/powercut-bundle", { method: "POST", body: JSON.stringify(body) })));
+    const s = calls.find((c) => c.fn === "sessions.create")?.params;
+    const c = calls.find((x) => x.fn === "coupons.create")?.params;
+    const total = s && s.line_items.reduce((a: number, l: any) => a + LIST[l.price] * l.quantity, 0) - c.amount_off;
+    return { status: res.status, s, c, total };
+  };
+  const want: Record<string, [string, number[]]> = {
+    gut: [KPV, [69000, 120100, 153200]],
+    skin: [GHK, [71800, 125700, 161600]],
+    energy: [NAD, [78800, 139700, 182600]],
+  };
+  for (const [addon, [priceId, totals]] of Object.entries(want)) {
+    for (const tier of [1, 2, 3] as const) {
+      const r = await go({ tier, addon });
+      assert.equal(r.status, 200);
+      assert.equal(r.total, totals[tier - 1], `${addon} ${tier}`);
+      const shown = pb.bundlePrice(tier, pb.bundleExtra(addon as any)!.slug);
+      assert.equal(shown.price, r.total, "page = charge");
+      assert.equal(shown.kitCents + shown.extraCents, r.total);
+      assert.deepEqual(r.s.line_items, [R, CJC, BPC, priceId].map((price) => ({ price, quantity: tier * 2 })));
+      assert.equal(r.s.metadata.powercut_kits, String(tier));
+      assert.equal(r.s.metadata.powercut_quiz_extra, pb.bundleExtra(addon as any)!.slug);
+      assert.ok(r.c.name.length <= 40);
+      assert.equal(r.s.client_reference_id, undefined);
+      assert.equal(r.s.customer_creation, undefined);
+      assert.match(r.s.cancel_url, new RegExp(`getpowercut\\?quiz=1&tier=${tier}&addon=${addon}$`));
+    }
+  }
+  const ref = await go({ tier: 1, addon: "gut", referral: "0f3b7c1e-aaaa-4bbb-8ccc-123456789abc" });
+  assert.equal(ref.s.client_reference_id, "0f3b7c1e-aaaa-4bbb-8ccc-123456789abc");
+  assert.equal(ref.s.customer_creation, "always");
+  assert.equal((await go({ tier: 1, addon: "gut", referral: "" })).s.client_reference_id, undefined);
+  for (const bad of [{ tier: 4, addon: "gut" }, { tier: 1, addon: "lean" }, { tier: 1 }, { tier: "1", addon: "gut" }]) {
+    assert.equal((await go(bad)).status, 400);
+  }
+  assert.equal((await go({ tier: 1, addon: "gut" }, BF)).status, 409); // sale: old flow
+  // Thank-you page: 40% on the other two products only.
+  orders.cs_quiz = {
+    id: "cs_quiz", payment_status: "paid", created: T(AFTER) / 1000 - 60, metadata: { powercut_kits: "1", powercut_quiz_extra: "kpv" },
+    payment_intent: { latest_charge: { created: T(AFTER) / 1000 - 60 } }, customer_details: { email: "buyer@example.com" },
+  };
+  const addOn = (priceId: string) => at(AFTER, () => POST(new NextRequest("http://localhost/api/create-checkout-session", {
+    method: "POST", body: JSON.stringify({ items: [{ priceId, quantity: 1 }], powerCutSessionId: "cs_quiz", powerCutSource: "singles" }),
+  })));
+  assert.equal((await addOn(KPV)).status, 400);
+  assert.equal((await addOn(NAD)).status, 200);
+});
+
 // ── Display prices ──────────────────────────────────────────────────────────
 await t("stack page prices", () => {
   const price = (slug: keyof typeof bf.STACKS, sets: number) =>
