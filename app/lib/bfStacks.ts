@@ -5,7 +5,7 @@
 import { SINGLES, type QuizProduct } from "@/app/quiz/quizConfig";
 import type { SinglesProductSlug } from "@/app/singles/cart/priceCatalog";
 import { isEverydaySite, ladderPctFor, pctOff, salePctForLines, type SalePhase } from "./sale";
-import { priceKits } from "./powerCutKit";
+import { KIT_EXTRAS_PCT, MEMBER_KIT_EXTRAS_PCT, priceKits } from "./powerCutKit";
 
 export type ProductSlug = SinglesProductSlug;
 
@@ -348,13 +348,14 @@ export function linesFor(items: ProductSlug[], sets: number, extra: ProductSlug[
 /**
  * `pricing`: true = the sale ladder, false = list price, or a phase (the sale
  * ladder during the sale, the everyday 10/15/20% on the everyday site).
+ * `member`: everyday member prices (the next level up).
  */
-export function priceLines(lines: Line[], pricing: boolean | SalePhase = true) {
+export function priceLines(lines: Line[], pricing: boolean | SalePhase = true, member = false) {
   const full = lines.reduce((n, l) => n + product(l.slug).priceCents * l.quantity, 0);
   const vials = lines.reduce((n, l) => n + l.quantity, 0);
   const pct =
     typeof pricing === "string"
-      ? ladderPctFor(pricing, vials)
+      ? ladderPctFor(pricing, vials, member)
       : pricing
         ? salePctForLines(lines.map((l) => ({ priceId: product(l.slug).priceId, quantity: l.quantity })))
         : 0;
@@ -367,6 +368,7 @@ export function priceLines(lines: Line[], pricing: boolean | SalePhase = true) {
             quantity: l.quantity,
             unitPriceCents: product(l.slug).priceCents,
           })),
+          member ? MEMBER_KIT_EXTRAS_PCT : KIT_EXTRAS_PCT,
         )
       : null;
   if (kit) {

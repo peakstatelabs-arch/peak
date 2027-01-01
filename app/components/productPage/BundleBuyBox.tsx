@@ -265,8 +265,7 @@ export function BundleBuyBox({
           </button>
 
           {live && tier.compareAtCents ? (
-            // Stacks can't take the 10% member code, so say up front that
-            // the stack price already beats it.
+            // Fixed stack price: codes and member prices don't apply on top.
             <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-left">
               <span className="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white">
                 <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3.5} aria-hidden="true">
@@ -275,12 +274,11 @@ export function BundleBuyBox({
               </span>
               <div>
                 <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">
-                  Member pricing built in
+                  Stack price built in
                 </p>
                 <p className="mt-0.5 text-xs font-semibold text-emerald-800/80 leading-snug">
-                  You save {pct}% ({formatUsd(saves)}) —{" "}
-                  {pct >= 20 ? "more than double" : "more than"} your 10% member
-                  code. No code needed.
+                  You save {pct}% ({formatUsd(saves)}) vs. buying each vial at full
+                  price. No code needed.
                 </p>
               </div>
             </div>

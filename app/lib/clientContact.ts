@@ -2,6 +2,8 @@ import posthog from "posthog-js";
 
 const STORAGE_KEY = "psl.contact";
 const SESSION_KEY = "psl.session";
+/** Fired when this browser gains an account, so prices update in place. */
+export const MEMBER_CHANGE_EVENT = "psl:member-change";
 
 export interface ClientContact {
   email?: string;
@@ -91,6 +93,7 @@ export function saveClientContact(contact: {
   }
   // Ensure a session id exists for downstream events.
   getOrCreateSessionId();
+  window.dispatchEvent(new Event(MEMBER_CHANGE_EVENT));
 }
 
 /**

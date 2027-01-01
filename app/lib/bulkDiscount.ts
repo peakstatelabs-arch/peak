@@ -38,6 +38,22 @@ export const BULK_TIERS: BulkTier[] = [
   { minQty: 4, pct: 20, couponEnv: "STRIPE_COUPON_BULK20", couponFallback: "BULK20" },
 ];
 
+/**
+ * Members (free account) get the next level up, on the everyday site: 1 vial
+ * 10%, 2 = 15%, 3 = 20%, 4+ = 25%. Checkout applies it as a one-off coupon.
+ */
+export const MEMBER_TIERS: { minQty: number; pct: number }[] = [
+  { minQty: 1, pct: 10 },
+  { minQty: 2, pct: 15 },
+  { minQty: 3, pct: 20 },
+  { minQty: 4, pct: 25 },
+];
+export const MEMBER_TOP_PCT = MEMBER_TIERS[MEMBER_TIERS.length - 1].pct;
+
+/** Everyday-site tiers for this shopper. */
+export const everydayTiers = (member: boolean): { minQty: number; pct: number }[] =>
+  member ? MEMBER_TIERS : BULK_TIERS;
+
 /** Highest quantity held by any single product line in the cart. */
 export function maxSameProductQty(lines: { quantity: number }[]): number {
   return lines.reduce((m, l) => Math.max(m, l.quantity), 0);

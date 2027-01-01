@@ -8,7 +8,9 @@ import { TrackedLink } from "@/app/components/TrackedLink";
 import { useSaleStatus, type SaleStatus } from "@/app/lib/useSaleStatus";
 import { SALE_NAME } from "@/app/lib/sale";
 import { useWelcomeDestination } from "@/app/lib/welcomeExperiment";
-import { MEMBER_DISCOUNT_CODE, SHOP_URL } from "@/app/research-access/constants";
+import { MEMBER_TOP_PCT } from "@/app/lib/bulkDiscount";
+import { MemberPricesOn } from "@/app/components/member/MemberPricesOn";
+import { SHOP_URL } from "@/app/research-access/constants";
 
 type Method = "create" | "signin";
 
@@ -65,8 +67,8 @@ function track(event: string, props?: Record<string, string>) {
 /**
  * The account form for /signup and /research-access (identical design).
  * Create-account first, with a small "Already have access? Sign in" link
- * under the button. The page sells access; the 10% member code is a bonus
- * revealed only after signing up.
+ * under the button. The page sells access; member prices are a
+ * bonus line by the button.
  *
  * /signup: creating an account (or signing in) is the only path forward.
  * /research-access (`allowSkip`): visitors can also continue to the shop.
@@ -93,10 +95,9 @@ export function SignupForm({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   // Set once the visitor creates an account or signs in; swaps the form for
-  // the discount-code success screen.
+  // the success screen.
   const [unlocked, setUnlocked] = useState<Method | null>(null);
   const [unlockedEmail, setUnlockedEmail] = useState("");
-  const [copied, setCopied] = useState(false);
   // New accounts are split between the homepage and the /welcome quiz;
   // sign-ins always go to the homepage.
   const { href: continueHref, variant: welcomeVariant } =
@@ -151,16 +152,6 @@ export function SignupForm({
   function switchView(next: Method) {
     setView(next);
     setError(null);
-  }
-
-  async function copyCode() {
-    try {
-      await navigator.clipboard.writeText(MEMBER_DISCOUNT_CODE);
-      setCopied(true);
-      track(ev("code_copied"), { method: unlocked ?? "unknown" });
-    } catch {
-      // Clipboard unavailable (e.g. older browsers) — the code stays visible.
-    }
   }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -265,37 +256,7 @@ export function SignupForm({
         <h2 className="mt-4 text-2xl font-bold tracking-tight text-[var(--primary)]">
           You&rsquo;re in!
         </h2>
-        <p className="mt-2 text-sm text-[var(--primary)]/70">
-          Here&rsquo;s a bonus — your 10% member discount code:
-        </p>
-
-        <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl border-2 border-dashed border-[var(--accent)] bg-[var(--muted)] py-3 pl-5 pr-3">
-          <span className="min-w-0 font-mono text-xl sm:text-2xl font-bold tracking-[0.15em] text-[var(--primary)]">
-            {MEMBER_DISCOUNT_CODE}
-          </span>
-          <button
-            type="button"
-            onClick={copyCode}
-            className="h-10 w-24 flex-shrink-0 rounded-xl bg-white text-sm font-bold text-[var(--primary)] shadow-sm ring-1 ring-[var(--border)] transition-colors hover:bg-[var(--accent)]/10"
-          >
-            {copied ? "Copied!" : "Copy"}
-          </button>
-        </div>
-
-        <p className="mt-3 text-xs text-[var(--primary)]/60 leading-relaxed">
-          {/* New accounts get the code by email too: nudge them to rescue it from
-              junk (that also teaches inboxes our emails are wanted). */}
-          {unlocked === "create" && unlockedEmail ? (
-            <>
-              We&rsquo;ve also sent it to{" "}
-              <span className="font-semibold text-[var(--primary)]/85">{unlockedEmail}</span>.
-              Not in your inbox? <span className="font-semibold text-[var(--primary)]/85">Check Junk</span> and
-              mark us <span className="font-semibold text-[var(--primary)]/85">Not spam</span>.
-            </>
-          ) : (
-            "Enter it at checkout for 10% off your order."
-          )}
-        </p>
+        <MemberPricesOn newEmail={unlocked === "create" ? unlockedEmail : undefined} />
 
         <TrackedLink
           href={withIdentity(continueHref, unlockedEmail, name)}
@@ -303,7 +264,7 @@ export function SignupForm({
           eventProperties={{ method: unlocked, welcome_variant: welcomeVariant }}
           className="btn-primary mt-6 inline-flex w-full h-14 items-center justify-center rounded-2xl px-6 text-lg font-semibold"
         >
-          Continue to shop <span aria-hidden="true" className="ml-2">→</span>
+          Start Shopping <span aria-hidden="true" className="ml-2">→</span>
         </TrackedLink>
       </div>
     );
@@ -444,6 +405,11 @@ export function SignupForm({
         )}
 
         <div>
+          {view === "create" && events === "signup_page" && !sale.live && (
+            <p className="mb-3 text-center text-sm font-semibold text-[var(--primary)]/80 leading-snug">
+              Plus member prices: up to {MEMBER_TOP_PCT}% off vials, applied automatically.
+            </p>
+          )}
           <button
             type="submit"
             disabled={submitting}

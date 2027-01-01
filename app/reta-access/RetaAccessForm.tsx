@@ -5,7 +5,7 @@ import posthog from "posthog-js";
 import { saveClientContact } from "@/app/lib/clientContact";
 import { acknowledgeDisclaimer } from "@/app/lib/disclaimer";
 import { TrackedLink } from "@/app/components/TrackedLink";
-import { MEMBER_DISCOUNT_CODE } from "@/app/research-access/constants";
+import { MemberPricesOn } from "@/app/components/member/MemberPricesOn";
 
 type Tab = "create" | "signin";
 
@@ -56,7 +56,6 @@ export function RetaAccessForm() {
   // the discount-code success screen.
   const [unlocked, setUnlocked] = useState<Tab | null>(null);
   const [unlockedEmail, setUnlockedEmail] = useState("");
-  const [copied, setCopied] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
   const members = useSyncExternalStore(
@@ -71,16 +70,6 @@ export function RetaAccessForm() {
       cardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     }
   }, [unlocked]);
-
-  async function copyCode() {
-    try {
-      await navigator.clipboard.writeText(MEMBER_DISCOUNT_CODE);
-      setCopied(true);
-      track("reta_access_code_copied", { method: unlocked ?? "unknown" });
-    } catch {
-      // Clipboard unavailable (e.g. older browsers) — the code stays visible.
-    }
-  }
 
   // Fires "reta_access_started" once, the first time a visitor engages
   // with any field, so we can tell "never touched the form" apart from
@@ -209,29 +198,7 @@ export function RetaAccessForm() {
         <h2 className="mt-4 text-2xl font-bold tracking-tight text-[var(--primary)]">
           You&rsquo;re in!
         </h2>
-        <p className="mt-2 text-sm text-[var(--primary)]/70">
-          Here&rsquo;s your 10% member discount code:
-        </p>
-
-        <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl border-2 border-dashed border-[var(--accent)] bg-[var(--muted)] py-3 pl-5 pr-3">
-          <span className="min-w-0 font-mono text-xl sm:text-2xl font-bold tracking-[0.15em] text-[var(--primary)]">
-            {MEMBER_DISCOUNT_CODE}
-          </span>
-          <button
-            type="button"
-            onClick={copyCode}
-            className="h-10 w-24 flex-shrink-0 rounded-xl bg-white text-sm font-bold text-[var(--primary)] shadow-sm ring-1 ring-[var(--border)] transition-colors hover:bg-[var(--accent)]/10"
-          >
-            {copied ? "Copied!" : "Copy"}
-          </button>
-        </div>
-
-        <p className="mt-3 text-xs text-[var(--primary)]/60 leading-relaxed">
-          Enter it at checkout for 10% off your order.
-          {unlocked === "create" && unlockedEmail && (
-            <> We&rsquo;ve also sent it to {unlockedEmail}.</>
-          )}
-        </p>
+        <MemberPricesOn newEmail={unlocked === "create" ? unlockedEmail : undefined} />
 
         <TrackedLink
           href={REDIRECT_URL}
@@ -406,7 +373,7 @@ export function RetaAccessForm() {
               Welcome back
             </h2>
             <p className="mt-1 text-sm text-[var(--primary)]/60">
-              Sign in to unlock your 10% member discount.
+              Sign in to turn your member prices back on.
             </p>
           </div>
 

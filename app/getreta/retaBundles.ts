@@ -1,6 +1,6 @@
 import { SINGLES_PRICE_IDS } from "@/app/singles/cart/priceCatalog";
 import { BULK_DISCOUNTS_LIVE, bulkPctForQty } from "@/app/lib/bulkDiscount";
-import { pctOff, salePctForLines } from "@/app/lib/sale";
+import { everydayPct, pctOff, salePctForLines } from "@/app/lib/sale";
 
 // ── Reta product (mirrors the Stripe Price + /singles catalog) ──────────────
 export const RETA = {
@@ -54,7 +54,7 @@ export const TIERS: Tier[] = [
   },
 ];
 
-export function tierPricing(tier: Tier, saleActive = false) {
+export function tierPricing(tier: Tier, saleActive = false, member = false) {
   const full = tier.vials * RETA.unitPriceCents;
   // Black Friday: the sale ladder (1 vial 20%, 2 → 30%, 3 → 35%).
   if (saleActive) {
@@ -62,7 +62,7 @@ export function tierPricing(tier: Tier, saleActive = false) {
     const discounted = pctOff(full, pct);
     return { full, discounted, live: pct > 0, saves: full - discounted, pct, onSale: true };
   }
-  const pct = bulkPctForQty(tier.vials);
+  const pct = member ? everydayPct(tier.vials, true) : bulkPctForQty(tier.vials);
   const live = BULK_DISCOUNTS_LIVE && pct > 0;
   const discounted = live ? Math.round(full * (1 - pct / 100)) : full;
   return { full, discounted, live, saves: full - discounted, pct, onSale: false };

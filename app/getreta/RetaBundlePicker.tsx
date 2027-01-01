@@ -6,6 +6,7 @@ import { RETA_SHIP_DATE, isRetaPreorder } from "@/app/lib/retaPreorder";
 import { readClientContact } from "@/app/lib/clientContact";
 import { trackAddToCartInPostHog } from "@/app/lib/trackAddToCart";
 import { RETA, TIERS, tierPricing } from "./retaBundles";
+import { useIsMember } from "@/app/components/member/memberState";
 import { useSaleStatus } from "@/app/lib/useSaleStatus";
 import { SaleBanner } from "@/app/components/SalePrice";
 import type { SaleStatus } from "@/app/lib/useSaleStatus";
@@ -20,10 +21,13 @@ type Props = {
 
 export function RetaBundlePicker({ selected, onSelect, initialSale }: Props) {
   const { addItem, openCart } = useCart();
-  const saleActive = useSaleStatus(initialSale).live;
+  const sale = useSaleStatus(initialSale);
+  const saleActive = sale.live;
+  const isMember = useIsMember();
+  const member = sale.phase === "new" && isMember;
 
   const tier = TIERS.find((t) => t.vials === selected) ?? TIERS[0];
-  const { discounted, live, onSale } = tierPricing(tier, saleActive);
+  const { discounted, live, onSale } = tierPricing(tier, saleActive, member);
 
   function handleAdd() {
     addItem(
@@ -89,7 +93,7 @@ export function RetaBundlePicker({ selected, onSelect, initialSale }: Props) {
       {/* Tier selector — horizontal rows on mobile, cards on desktop */}
       <div className="grid gap-3 sm:grid-cols-3">
         {TIERS.map((t) => {
-          const p = tierPricing(t, saleActive);
+          const p = tierPricing(t, saleActive, member);
           const isActive = t.vials === selected;
           return (
             <button

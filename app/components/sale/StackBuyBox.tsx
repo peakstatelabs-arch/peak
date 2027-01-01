@@ -22,6 +22,7 @@ import {
   type Line,
   type StackSlug,
 } from "@/app/lib/bfStacks";
+import { useIsMember } from "@/app/components/member/memberState";
 import { useMembersGate } from "./MembersGate";
 
 /** Short product names for the "Add SHRED + …" button (real product names). */
@@ -52,6 +53,8 @@ export function StackBuyBox({
   // Everyday site: regular prices with the everyday 10/15/20% stack discount.
   const everyday = sale.phase === "new";
   const pricing = everyday ? sale.phase : sale.live;
+  const isMember = useIsMember();
+  const member = everyday && isMember;
   const { addItem, openCart } = useCart();
   const { guard, modal } = useMembersGate(`stack_${slug}`);
 
@@ -65,16 +68,16 @@ export function StackBuyBox({
 
   const size = stack.sizes.find((s) => s.sets === sets) ?? stack.sizes[0];
   const lines: Line[] = linesFor(stack.items, sets, withAddon ? extra : []);
-  const total = priceLines(lines, pricing);
+  const total = priceLines(lines, pricing, member);
   const next = sale.live
     ? nextSaleStep(lines.map((l) => ({ priceId: product(l.slug).priceId, quantity: l.quantity })))
     : everyday
-      ? everydayNextStep(total.vials)
+      ? everydayNextStep(total.vials, member)
       : null;
   // What the add-on really costs: the order with it minus the order without
   // it (adding vials can also raise the discount on the rest of the stack).
-  const without = priceLines(linesFor(stack.items, sets), pricing);
-  const withExtra = priceLines(linesFor(stack.items, sets, extra), pricing);
+  const without = priceLines(linesFor(stack.items, sets), pricing, member);
+  const withExtra = priceLines(linesFor(stack.items, sets, extra), pricing, member);
   const addonFull = priceLines(linesFor([], sets, extra), false).full;
   const addsCents = withExtra.price - without.price;
   const isSingleProduct = stack.items.length === 1;
@@ -137,7 +140,9 @@ export function StackBuyBox({
           {stack.items.map((i) => SHORT_NAME[i]).join(" + ")}. Every vial in
           your cart counts toward your discount:{" "}
           {everyday
-            ? "2 vials 10% off, 3 vials 15%, 4+ vials 20%."
+            ? member
+              ? "1 vial 10% off, 2 vials 15%, 3 vials 20%, 4+ vials 25% with your member prices."
+              : "2 vials 10% off, 3 vials 15%, 4+ vials 20%."
             : "1 vial 20% off, 2 vials 30%, 3 vials 35%, 4+ vials 40%."}
         </p>
       </div>
@@ -152,7 +157,7 @@ export function StackBuyBox({
 
           <div className={`grid gap-3 ${stack.sizes.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
             {stack.sizes.map((s) => {
-              const p = priceLines(linesFor(stack.items, s.sets), pricing);
+              const p = priceLines(linesFor(stack.items, s.sets), pricing, member);
               const active = s.sets === sets;
               const badge =
                 recommended === s.sets
@@ -330,7 +335,9 @@ export function StackBuyBox({
           <p className="mt-2 text-center text-xs font-semibold text-[var(--accent-dark)]">
             {everyday
               ? total.pct > 0
-                ? "Stack discount applied automatically at checkout."
+                ? member
+                  ? "Member price applied automatically at checkout."
+                  : "Stack discount applied automatically at checkout."
                 : "Free shipping · 1-on-1 coaching included."
               : "Sale price applied automatically at checkout. No code needed."}
           </p>

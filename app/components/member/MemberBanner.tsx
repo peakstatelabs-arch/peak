@@ -4,6 +4,7 @@ import { useSaleStatus } from "@/app/lib/useSaleStatus";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import posthog from "posthog-js";
+import { MEMBER_TOP_PCT } from "@/app/lib/bulkDiscount";
 import { MemberSignupModal } from "./MemberSignupModal";
 import {
   dismissMemberBanner,
@@ -22,7 +23,7 @@ function track(event: string, props?: Record<string, string>) {
 }
 
 /**
- * Slim "Members save 10%" strip for visitors without an account. Tapping it
+ * Slim member-prices strip for visitors without an account. Tapping it
  * opens the signup popup on the same page (click-only — it never opens by
  * itself). Hidden for members and for 7 days after ✕.
  *
@@ -103,10 +104,10 @@ function MemberBannerInner({
                 />
               </svg>
               <span>
-                <span className="font-semibold">Members save 10%</span>
+                <span className="font-semibold">Members save up to {MEMBER_TOP_PCT}% on vials</span>
                 <span className="text-[var(--primary)]/60"> — </span>
                 <span className="whitespace-nowrap font-bold underline underline-offset-2">
-                  Create free account →
+                  Join free →
                 </span>
               </span>
             </button>
@@ -145,7 +146,7 @@ function MemberBannerInner({
   );
 }
 
-/** Hidden during the Black Friday / Cyber Monday sale (the 10% code is moot). */
+/** Hidden during the Black Friday / Cyber Monday sale (member prices don't apply then). */
 export function MemberBanner(props: Parameters<typeof MemberBannerInner>[0]) {
   const sale = useSaleStatus();
   if (sale.live) return null;

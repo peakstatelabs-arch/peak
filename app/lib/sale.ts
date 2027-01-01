@@ -8,8 +8,8 @@
 // starts, flips from Black Friday to Cyber Monday, or ends.
 
 import { SINGLES_PRICE_IDS, isStackPriceId } from "../singles/cart/priceCatalog";
-import { bulkTierForQty, maxSameProductQty, nextBulkTier } from "./bulkDiscount";
-import { priceKits, type KitPricing } from "./powerCutKit";
+import { bulkTierForQty, everydayTiers, maxSameProductQty } from "./bulkDiscount";
+import { KIT_EXTRAS_PCT, MEMBER_KIT_EXTRAS_PCT, priceKits, type KitPricing } from "./powerCutKit";
 
 // ── Sale window (America/New_York; EST = UTC-5 for all of these dates) ─────
 // Launched early: live from Thursday Nov 19 (originally Friday Nov 20).
@@ -111,14 +111,14 @@ export const LADDER_TEXT = "1 vial 20% · 2 vials 30% · 3 vials 35% · 4+ vials
 // BULK10/15/20 Stripe coupons as the old same-product discount.
 export const EVERYDAY_LADDER_TEXT = "2 vials 10% · 3 vials 15% · 4+ vials 20%";
 
-export function everydayPct(vials: number): number {
-  return bulkTierForQty(vials)?.pct ?? 0;
+export function everydayPct(vials: number, member = false): number {
+  return everydayTiers(member).reduce((pct, t) => (vials >= t.minQty ? t.pct : pct), 0);
 }
 
 /** Discount ladder percent for `vials` under this phase's pricing. */
-export function ladderPctFor(phase: SalePhase, vials: number): number {
+export function ladderPctFor(phase: SalePhase, vials: number, member = false): number {
   if (isSaleLive(phase)) return ladderPct(vials);
-  if (isEverydaySite(phase)) return everydayPct(vials);
+  if (isEverydaySite(phase)) return everydayPct(vials, member);
   return 0;
 }
 
@@ -156,8 +156,8 @@ export function nextSaleStep(lines: QtyLine[]): NextStep | null {
 }
 
 /** The next everyday tier from `vials` vials, or null at the top. */
-export function everydayNextStep(vials: number): NextStep | null {
-  const t = nextBulkTier(vials);
+export function everydayNextStep(vials: number, member = false): NextStep | null {
+  const t = everydayTiers(member).find((x) => vials < x.minQty);
   return t ? { pct: t.pct, addVials: t.minQty - vials } : null;
 }
 
@@ -221,13 +221,16 @@ export type PricedCart = {
  * 4+ → 40%), applied to the whole cart except fixed-price stacks.
  * Otherwise: the normal bulk discount (highest single-product quantity).
  * On the everyday site, a cart that contains a full POWER CUT™ (2 of each of
- * its peptides) gets the POWER CUT™ price, with 20% off any other vials.
+ * its peptides) gets the POWER CUT™ price, with 20% off any other vials (25%
+ * for members).
  */
 export function priceCart(
   lines: PriceLineInput[],
   saleLive: boolean,
   /** Everyday site: the bulk tiers count total vials of any mix. */
   everyday = false,
+  /** Everyday site: this shopper has a free account (next level up). */
+  member = false,
 ): PricedCart {
   let subtotalCents = 0;
   let stackCents = 0;
@@ -246,13 +249,15 @@ export function priceCart(
   }
 
   const saleVials = discountable.reduce((n, l) => n + l.quantity, 0);
-  const bulkQty = everyday
-    ? saleVials
-    : maxSameProductQty(discountable);
   const pct = saleLive
     ? salePctForLines(discountable)
-    : (bulkTierForQty(bulkQty)?.pct ?? 0);
-  const kit = everyday && !saleLive ? priceKits(discountable) : null;
+    : everyday
+      ? everydayPct(saleVials, member)
+      : (bulkTierForQty(maxSameProductQty(discountable))?.pct ?? 0);
+  const kit =
+    everyday && !saleLive
+      ? priceKits(discountable, member ? MEMBER_KIT_EXTRAS_PCT : KIT_EXTRAS_PCT)
+      : null;
   const discountCents = kit
     ? kit.discountCents
     : Math.round((discountableCents * pct) / 100);
@@ -277,7 +282,7 @@ export function priceCart(
     next: saleLive
       ? nextSaleStep(discountable)
       : everyday
-        ? everydayNextStep(saleVials)
+        ? everydayNextStep(saleVials, member)
         : null,
   };
 }

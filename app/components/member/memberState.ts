@@ -1,11 +1,12 @@
-import { hasSavedContact } from "@/app/lib/clientContact";
+import { useSyncExternalStore } from "react";
+import { MEMBER_CHANGE_EVENT, hasSavedContact } from "@/app/lib/clientContact";
 
-// Visibility state for the "Members save 10%" banner, shared as a tiny
+// Visibility state for the member-prices banner, shared as a tiny
 // external store so components can read it with useSyncExternalStore.
 
 const DISMISS_KEY = "psl.memberBanner.dismissedAt";
 const DISMISS_MS = 7 * 24 * 60 * 60 * 1000; // hide for 7 days after ✕
-const CHANGE_EVENT = "psl:member-change";
+const CHANGE_EVENT = MEMBER_CHANGE_EVENT;
 
 // Fallback for browsers that block storage: remember ✕ for this page view.
 let dismissedInMemory = false;
@@ -37,6 +38,13 @@ export function subscribeMemberState(onChange: () => void): () => void {
     window.removeEventListener(CHANGE_EVENT, onChange);
     window.removeEventListener("storage", onChange);
   };
+}
+
+const notMember = () => false;
+
+/** This browser has a free account (false until the page has loaded). */
+export function useIsMember(): boolean {
+  return useSyncExternalStore(subscribeMemberState, hasSavedContact, notMember);
 }
 
 /** Call after signing someone up so the banner re-checks and hides. */

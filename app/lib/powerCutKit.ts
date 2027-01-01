@@ -24,6 +24,8 @@ export const KIT_PRICE_IDS: readonly string[] = [
 export const VIALS_PER_KIT = 2;
 /** Off every vial beyond the kits. */
 export const KIT_EXTRAS_PCT = 20;
+/** …and for members, one level up. */
+export const MEMBER_KIT_EXTRAS_PCT = 25;
 /** Same per-product cap as the cart and the checkout route. */
 const MAX_QTY = 20;
 
@@ -50,6 +52,8 @@ export type KitPricing = {
   /** Complete POWER CUT™ cycles in the cart. */
   kits: number;
   kitCents: number;
+  /** Percent off the vials beyond the kits. */
+  extrasPct: number;
   /** Vials beyond the kits. */
   extraVials: number;
   totalCents: number;
@@ -95,6 +99,7 @@ export function priceKits(lines: KitLine[], extrasPct = KIT_EXTRAS_PCT): KitPric
   return {
     kits,
     kitCents,
+    extrasPct,
     extraVials: split.reduce((n, s) => n + s.extra, 0),
     totalCents,
     discountCents: listCents - totalCents,

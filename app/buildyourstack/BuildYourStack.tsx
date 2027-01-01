@@ -8,6 +8,8 @@ import { POWERCUT_REGULAR_CENTS } from "@/app/lib/powerCutKit";
 import { useSaleStatus, type SaleStatus } from "@/app/lib/useSaleStatus";
 import { pingCartEvent, trackAddToCartInPostHog } from "@/app/lib/trackAddToCart";
 import { PRODUCT_CUTOUT, product, supplyFor, type ProductSlug } from "@/app/lib/bfStacks";
+import { everydayTiers } from "@/app/lib/bulkDiscount";
+import { useIsMember } from "@/app/components/member/memberState";
 import { useMembersGate } from "@/app/components/sale/MembersGate";
 import { RetaPreorderBadge } from "@/app/components/reta/RetaPreorderBadge";
 
@@ -25,16 +27,14 @@ export function BuildYourStack({ initialSale }: { initialSale: SaleStatus }) {
   const { lines, hydrated, addItem, setQuantity, openCart } = useCart();
   const { guard, modal } = useMembersGate("buildyourstack");
   const shown = hydrated ? lines : [];
-  // Everyday site: the 10/15/20% discount on total vials of any mix.
+  // Everyday site: the discount on total vials of any mix, higher for members.
   const everyday = sale.phase === "new";
-  const priced = priceCart(shown, sale.live, everyday);
-  const kitNudge = everyday ? cartKitNudge(shown) : null;
+  const isMember = useIsMember();
+  const member = everyday && isMember;
+  const priced = priceCart(shown, sale.live, everyday, member);
+  const kitNudge = everyday ? cartKitNudge(shown, member) : null;
   const tiers = everyday
-    ? [
-        { minVials: 2, pct: 10 },
-        { minVials: 3, pct: 15 },
-        { minVials: 4, pct: 20 },
-      ]
+    ? everydayTiers(member).map((t) => ({ minVials: t.minQty, pct: t.pct }))
     : LADDER;
   const topPct = tiers[tiers.length - 1].pct;
   const qtyOf = (priceId: string) =>
@@ -87,7 +87,7 @@ export function BuildYourStack({ initialSale }: { initialSale: SaleStatus }) {
     <div className="pb-20">
       {modal}
       <div className="mx-auto max-w-5xl px-4">
-        <div className={`grid gap-2 sm:gap-3 ${everyday ? "grid-cols-3" : "grid-cols-2 sm:grid-cols-4"}`}>
+        <div className={`grid gap-2 sm:gap-3 ${everyday && !member ? "grid-cols-3" : "grid-cols-2 sm:grid-cols-4"}`}>
           {tiers.map((t) => {
             const reached = (sale.live || everyday) && priced.saleVials >= t.minVials;
             return (
@@ -109,6 +109,11 @@ export function BuildYourStack({ initialSale }: { initialSale: SaleStatus }) {
           })}
         </div>
 
+        {member && (
+          <p className="mt-4 text-center text-sm font-bold text-[var(--accent-dark)]">
+            ✓ Your member prices are on.
+          </p>
+        )}
         {everyday && (
           <p className="mt-4 text-center text-sm text-[var(--primary)]/75">
             Pick 2 each of Retatrutide, CJC-1295 + Ipamorelin and BPC-157 + TB-500 and

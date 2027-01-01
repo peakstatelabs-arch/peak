@@ -101,7 +101,7 @@ function at<X>(iso: string, fn: () => Promise<X>): Promise<X> {
 }
 
 type Item = [string, number];
-async function checkout(items: Item[], nowIso: string, opts: { cookie?: string; pc?: string } = {}) {
+async function checkout(items: Item[], nowIso: string, opts: { cookie?: string; pc?: string; member?: string } = {}) {
   calls.length = 0;
   const res = await at(nowIso, () =>
     POST(new NextRequest("http://localhost/api/create-checkout-session", {
@@ -110,6 +110,7 @@ async function checkout(items: Item[], nowIso: string, opts: { cookie?: string; 
       body: JSON.stringify({
         items: items.map(([priceId, quantity]) => ({ priceId, quantity })),
         ...(opts.pc ? { powerCutSessionId: opts.pc } : {}),
+        ...(opts.member ? { memberEmail: opts.member } : {}),
       }),
     })),
   );
@@ -574,6 +575,50 @@ await t("quiz bundle: POWER CUT + extra in one checkout at 30% off, referral kep
   })));
   assert.equal((await addOn(KPV)).status, 400);
   assert.equal((await addOn(NAD)).status, 200);
+});
+
+await t("member prices: next level up, cart = Stripe for every mix, POWER CUT stays $599", async () => {
+  const M = { member: "buyer@example.com" };
+  const shown = (items: Item[], member: boolean) =>
+    sale.priceCart(items.map(([priceId, quantity]) => ({ priceId, quantity, unitPriceCents: LIST[priceId] })), false, true, member);
+  const go = async (items: Item[], expected: number) => {
+    const r = await checkout(items, AFTER, M);
+    assert.equal(r.total, expected);
+    assert.equal(shown(items, true).totalCents, expected);
+    assert.equal(r.params.metadata.member_price, "true");
+    assert.equal(r.params.allow_promotion_codes, undefined);
+    assert.ok(r.coupon.name.length <= 40);
+    return r;
+  };
+  await go([[R, 1]], 19350);
+  await go([[R, 2]], 36550);
+  await go([[R, 3]], 51600);
+  await go([[BPC, 2], [CJC, 2]], 37500);
+  await go([[R, 2], [CJC, 2], [BPC, 2]], 59900);
+  await go([[R, 2], [CJC, 2], [BPC, 2], [GHK, 1]], 59900 + 6375);
+  const s = await go([[STACK1, 1], [R, 1]], 24900 + 19350);
+  assert.deepEqual(s.coupon.applies_to.products, [PRODUCT(R)]);
+  // Every small cart: page = charge, and a member never pays more.
+  for (let a = 0; a <= 3; a++) for (let c = 0; c <= 3; c++) for (let b = 0; b <= 3; b++) for (const g of [0, 1]) {
+    const items = ([[R, a], [CJC, c], [BPC, b], [GHK, g]] as Item[]).filter((x) => x[1] > 0);
+    if (!items.length) continue;
+    const m = shown(items, true);
+    assert.ok(Math.abs((await checkout(items, AFTER, M)).total - m.totalCents) <= 1, `${a}/${c}/${b}/${g}`);
+    assert.ok(Math.abs(m.lineCents.reduce((x, y) => x + y, 0) - m.totalCents) <= 2);
+    assert.ok(m.totalCents <= shown(items, false).totalCents);
+  }
+  // Non-members and junk emails: unchanged, and one vial keeps the code box.
+  for (const member of [undefined, "nope", "a b@c.d"]) {
+    const r = await checkout([[R, 1]], AFTER, { member });
+    assert.equal(r.total, 21500);
+    assert.equal(r.params.allow_promotion_codes, true);
+  }
+  // A sale isn't touched by membership.
+  assert.equal((await checkout([[R, 2]], BF, M)).coupon.percent_off, 30);
+  assert.deepEqual(sale.everydayNextStep(1, true), { pct: 15, addVials: 1 });
+  assert.deepEqual(sale.everydayNextStep(1), { pct: 10, addVials: 1 });
+  assert.equal(sale.everydayNextStep(4, true), null);
+  assert.equal(bf.priceLines(bf.linesFor(["bpc-tb500", "cjc-ipamorelin"], 2), "new", true).price, 37500);
 });
 
 // ── Display prices ──────────────────────────────────────────────────────────

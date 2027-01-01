@@ -13,7 +13,12 @@ import { SaleCountdown } from "@/app/components/SaleUrgency";
 import { useSaleStatus } from "@/app/lib/useSaleStatus";
 import posthog from "posthog-js";
 import { CrossSellStrip } from "./CrossSellStrip";
+import { createPortal } from "react-dom";
 import { PowerCutKitNote, cartKitNudge } from "./PowerCutKitNote";
+import { MemberCartOffer } from "./MemberCartOffer";
+import { MemberSignupModal } from "@/app/components/member/MemberSignupModal";
+import { useIsMember } from "@/app/components/member/memberState";
+import { readClientContact } from "@/app/lib/clientContact";
 import { CART_CROSSSELL_SLUGS } from "./crossSell";
 import { isStackPriceId } from "./priceCatalog";
 import { useOnPageRestore } from "@/app/lib/useOnPageRestore";
@@ -43,6 +48,8 @@ export function CartDrawer() {
   );
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [joining, setJoining] = useState(false);
+  const closeJoin = useCallback(() => setJoining(false), [setJoining]);
   // Tapping Back from Stripe restores this page as it was left: unlock the
   // Checkout button so they can try again.
   useOnPageRestore(useCallback(() => setSubmitting(false), []));
@@ -60,14 +67,28 @@ export function CartDrawer() {
   const sale = useSaleStatus();
   // Everyday site: the bulk tiers count total vials of any mix.
   const everyday = sale.phase === "new";
-  const priced = priceCart(lines, sale.live, everyday);
+  const isMember = useIsMember();
+  const member = everyday && isMember;
+  const priced = priceCart(lines, sale.live, everyday, member);
+  // What a free account changes on this exact cart (either way round).
+  const otherPrice = everyday ? priceCart(lines, false, true, !member).totalCents : priced.totalCents;
+  const memberSaves = Math.abs(otherPrice - priced.totalCents);
   const discountableLines = lines.filter((l) => !isStackPriceId(l.priceId));
-  const bulkMaxQty = everyday ? priced.saleVials : maxSameProductQty(discountableLines);
-  const bulkTier = sale.live ? null : bulkTierForQty(bulkMaxQty);
-  const bulkNext = sale.live ? null : nextBulkTier(bulkMaxQty);
+  const bulkMaxQty = maxSameProductQty(discountableLines);
+  const bulkActive = sale.live
+    ? false
+    : everyday
+      ? priced.pct > 0
+      : bulkTierForQty(bulkMaxQty) !== null;
+  const tierUp = sale.live || everyday ? null : nextBulkTier(bulkMaxQty);
+  const bulkNext: NextStep | null = tierUp
+    ? { pct: tierUp.pct, addVials: tierUp.minQty - bulkMaxQty }
+    : everyday
+      ? priced.next
+      : null;
   // POWER CUT™ built vial by vial: matched price, and a nudge to complete one.
   const kit = priced.kit;
-  const kitNudge = everyday ? cartKitNudge(lines) : null;
+  const kitNudge = everyday ? cartKitNudge(lines, member) : null;
   // With a kit the lines have different discounts, so show the overall one.
   const discountPct = kit
     ? Math.round((priced.discountCents / priced.subtotalCents) * 100)
@@ -79,10 +100,11 @@ export function CartDrawer() {
     (best, l) => (best && best.quantity >= l.quantity ? best : l),
     null,
   );
-  const addForNext = bulkNext ? bulkNext.minQty - bulkMaxQty : 0;
+  const addForNext = bulkNext?.addVials ?? 0;
 
   useEffect(() => {
-    if (!isOpen) return;
+    // The join popup on top handles Escape and the scroll lock itself.
+    if (!isOpen || joining) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") closeCart();
     };
@@ -93,7 +115,7 @@ export function CartDrawer() {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
     };
-  }, [isOpen, closeCart]);
+  }, [isOpen, joining, closeCart]);
 
   async function handleCheckout() {
     setCheckoutError(null);
@@ -101,6 +123,21 @@ export function CartDrawer() {
     setSubmitting(true);
     // Buying counts as a choice: next visit, "/" is the regular home page.
     if (everyday) rememberRegularSite();
+    try {
+      posthog.capture(
+        "cart_checkout",
+        {
+          member,
+          member_saves_cents: member ? memberSaves : 0,
+          vials: priced.saleVials,
+          kits: kit?.kits ?? 0,
+          total_cents: priced.totalCents,
+        },
+        { send_instantly: true },
+      );
+    } catch {
+      // never block checkout
+    }
     if (kit) {
       try {
         posthog.capture(
@@ -121,6 +158,8 @@ export function CartDrawer() {
             priceId: l.priceId,
             quantity: l.quantity,
           })),
+          // Member prices: the server applies the same rule from this.
+          ...(member ? { memberEmail: readClientContact().email } : {}),
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -263,9 +302,9 @@ export function CartDrawer() {
             <PowerCutKitNote kit={kit} nudge={kitNudge} totalCents={estimatedTotalCents} />
 
             {/* The POWER CUT™ note replaces the vial-count one: one message at a time. */}
-            {!kit && !kitNudge && (bulkTier || bulkNext) && discountableLines.length > 0 && (
+            {!kit && !kitNudge && (bulkActive || bulkNext) && discountableLines.length > 0 && (
               <BulkNudge
-                active={!!bulkTier}
+                active={bulkActive}
                 pct={discountPct}
                 nextPct={bulkNext?.pct ?? 0}
                 addForNext={addForNext}
@@ -273,6 +312,20 @@ export function CartDrawer() {
                 anyMix={everyday}
                 scope={priced.hasStackLines ? "your other vials" : "the whole cart"}
               />
+            )}
+
+            {everyday && !member && memberSaves > 0 && (
+              <MemberCartOffer
+                memberCents={otherPrice}
+                saveCents={memberSaves}
+                visible={isOpen}
+                onJoin={() => setJoining(true)}
+              />
+            )}
+            {member && memberSaves > 0 && (
+              <p className="text-sm font-bold text-[var(--accent-dark)]">
+                ✓ Member price applied. You save an extra {formatUsd(memberSaves)}.
+              </p>
             )}
 
             {discountCents > 0 ? (
@@ -308,6 +361,8 @@ export function CartDrawer() {
                       ? `${SALE_NAME[sale.phase]} sale (${discountPct}% off)`
                       : kit
                         ? `POWER CUT\u2122 price (${discountPct}% off)`
+                      : member
+                        ? `Member price (${discountPct}% off)`
                       : everyday
                         ? `Stack discount (${discountPct}% off)`
                         : `Bulk discount (${discountPct}% off)`}
@@ -349,7 +404,7 @@ export function CartDrawer() {
                   ? "Free shipping. Stack pricing is already discounted and can\u2019t be combined with codes."
                   : kit
                     ? "Free shipping. POWER CUT\u2122 price applied automatically and can\u2019t be combined with codes."
-                    : bulkTier
+                    : bulkActive
                       ? "Free shipping. Discount applied automatically at checkout."
                       : "Free shipping."}
             </p>
@@ -426,6 +481,12 @@ export function CartDrawer() {
           </footer>
         )}
       </aside>
+      {/* On <body>, above the cart. Joining drops the prices right here. */}
+      {joining &&
+        createPortal(
+          <MemberSignupModal open onClose={closeJoin} onJoined={closeJoin} page="cart" />,
+          document.body,
+        )}
     </div>
   );
 }

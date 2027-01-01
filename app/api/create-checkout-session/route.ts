@@ -15,13 +15,14 @@ import {
   SALE_ENDS_AT_MS,
   SALE_NAME,
   isSaleLive,
+  everydayPct,
   isEverydaySite,
   resolveSalePhase,
   salePctForLines,
 } from "@/app/lib/sale";
 import { CHECKOUT_DEFAULTS, siteOrigin } from "@/app/lib/singlesCheckout";
 import { kitCheckoutParams } from "@/app/lib/kitCheckout";
-import { priceKits } from "@/app/lib/powerCutKit";
+import { KIT_EXTRAS_PCT, MEMBER_KIT_EXTRAS_PCT, priceKits } from "@/app/lib/powerCutKit";
 import {
   ADDON_PCT,
   ADDON_SLUGS,
@@ -110,6 +111,7 @@ export async function POST(req: NextRequest) {
     powerCutSessionId?: unknown;
     powerCutSource?: unknown;
     expectedPct?: unknown;
+    memberEmail?: unknown;
   } = {};
   try {
     body = (await req.json()) as typeof body;
@@ -157,6 +159,14 @@ export async function POST(req: NextRequest) {
   const saleLive = isSaleLive(phase);
   // Everyday site: the bulk tiers count total vials of any mix.
   const everyday = isEverydaySite(phase);
+
+  // Member prices: any visitor with a free account (their saved email).
+  const member =
+    everyday &&
+    typeof body.memberEmail === "string" &&
+    body.memberEmail.length <= 254 &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.memberEmail);
+  const memberMeta: Record<string, string> = member ? { member_price: "true" } : {};
 
   // POWER CUT™ thank-you page add-ons. Everything is re-checked here: the
   // order is real and paid, only products outside the kit, at most enough for
@@ -274,13 +284,48 @@ export async function POST(req: NextRequest) {
     try {
       sessionParams = {
         ...baseParams,
-        ...(await kitCheckoutParams(stripe, discountable, { nowMs, scoped: hasStacks })),
+        ...(await kitCheckoutParams(stripe, discountable, {
+          nowMs,
+          scoped: hasStacks,
+          extrasPct: member ? MEMBER_KIT_EXTRAS_PCT : KIT_EXTRAS_PCT,
+          metadata: memberMeta,
+        })),
       };
     } catch (err) {
       // Never fall back to a higher price than the cart showed.
       console.error("POWER CUT kit coupon error:", err);
       return NextResponse.json(
         { error: "Couldn\u2019t apply your POWER CUT\u2122 price. Please try again." },
+        { status: 502 },
+      );
+    }
+  } else if (member && discountable.length > 0) {
+    // Member price: one level above the everyday tiers, as a one-off coupon.
+    // Fixed-price stacks stay outside it.
+    const pct = everydayPct(bulkQtyFor(discountable), true);
+    try {
+      const products = hasStacks
+        ? await Promise.all(discountable.map((l) => productIdForPrice(stripe, l.priceId)))
+        : null;
+      const coupon = await stripe.coupons.create({
+        percent_off: pct,
+        duration: "once",
+        name: `Member price (${pct}% off)`,
+        max_redemptions: 1,
+        redeem_by: Math.floor(nowMs / 1000) + 25 * 3600,
+        ...(products ? { applies_to: { products: products.map((p) => p.productId) } } : {}),
+      });
+      sessionParams = {
+        ...baseParams,
+        discounts: [{ coupon: coupon.id }],
+        metadata: memberMeta,
+        payment_intent_data: { metadata: memberMeta },
+      };
+    } catch (err) {
+      // Never fall back to a higher price than the cart showed.
+      console.error("Member coupon error:", err);
+      return NextResponse.json(
+        { error: "Couldn\u2019t apply your member price. Please try again." },
         { status: 502 },
       );
     }

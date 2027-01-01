@@ -4,7 +4,7 @@ import posthog from "posthog-js";
 import { formatUsd, useCart, type CartLine } from "./CartContext";
 import { SINGLES_PRICE_IDS, isStackPriceId, type SinglesProductSlug } from "./priceCatalog";
 import { product } from "@/app/lib/bfStacks";
-import { KIT_EXTRAS_PCT, nextKitStep, type KitNudge, type KitPricing } from "@/app/lib/powerCutKit";
+import { nextKitStep, type KitNudge, type KitPricing } from "@/app/lib/powerCutKit";
 import { priceCart } from "@/app/lib/sale";
 import { pingCartEvent, trackAddToCartInPostHog } from "@/app/lib/trackAddToCart";
 
@@ -19,11 +19,11 @@ const TINY_NAME: Partial<Record<SinglesProductSlug, string>> = {
 };
 
 /** The next POWER CUT™ step for this cart (everyday site only), or null. */
-export function cartKitNudge(lines: CartLine[]): KitNudge | null {
+export function cartKitNudge(lines: CartLine[], member = false): KitNudge | null {
   return nextKitStep(
     lines.filter((l) => !isStackPriceId(l.priceId)),
     (id) => product(SLUG_OF[id]).priceCents,
-    (ls) => priceCart(ls, false, true).totalCents,
+    (ls) => priceCart(ls, false, true, member).totalCents,
   );
 }
 
@@ -112,7 +112,7 @@ export function PowerCutKitNote({
           <p className="mt-0.5 text-xs text-[var(--primary)]/70">
             {kit.kits * 10} weeks · 1-on-1 coaching included
             {kit.extraVials > 0
-              ? ` · ${KIT_EXTRAS_PCT}% off your ${kit.extraVials} extra vial${kit.extraVials === 1 ? "" : "s"}`
+              ? ` · ${kit.extrasPct}% off your ${kit.extraVials} extra vial${kit.extraVials === 1 ? "" : "s"}`
               : ""}
           </p>
         </>

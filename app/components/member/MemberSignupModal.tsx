@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import posthog from "posthog-js";
 import { saveClientContact } from "@/app/lib/clientContact";
 import { acknowledgeDisclaimer } from "@/app/lib/disclaimer";
-import { MEMBER_DISCOUNT_CODE } from "@/app/research-access/constants";
+import { MEMBER_TOP_PCT } from "@/app/lib/bulkDiscount";
+import { MemberPricesOn } from "./MemberPricesOn";
 import { notifyMemberChange } from "./memberState";
 
 type View = "create" | "signin" | "success";
@@ -21,12 +22,15 @@ function track(event: string, props?: Record<string, string>) {
 export function MemberSignupModal({
   open,
   onClose,
+  onJoined,
   page,
   leadSource,
 }: {
   open: boolean;
   onClose: () => void;
-  /** Where the popup lives, for analytics ("homepage" | "getreta"). */
+  /** Run instead of the success screen (the cart: straight back to it). */
+  onJoined?: () => void;
+  /** Where the popup lives, for analytics ("homepage" | "getreta" | "cart"). */
   page: string;
   /**
    * Zapier lead source. Omit to use the API default ("research-access-form"),
@@ -41,7 +45,6 @@ export function MemberSignupModal({
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [copied, setCopied] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
 
   const close = useCallback(() => {
@@ -131,19 +134,13 @@ export function MemberSignupModal({
     }
 
     setSubmitting(false);
+    if (onJoined) {
+      onJoined();
+      return;
+    }
     setSignedUpVia(method);
     setView("success");
     notifyMemberChange(); // hides the banner behind the popup
-  }
-
-  async function copyCode() {
-    try {
-      await navigator.clipboard.writeText(MEMBER_DISCOUNT_CODE);
-      setCopied(true);
-      track("member_popup_code_copied", { page, method: signedUpVia });
-    } catch {
-      // Clipboard unavailable — the code stays visible to copy by hand.
-    }
   }
 
   const inputClass =
@@ -151,7 +148,7 @@ export function MemberSignupModal({
   const labelClass = "block text-sm font-bold text-[var(--primary)]";
 
   return (
-    <div className="fixed inset-0 z-[97]">
+    <div className="fixed inset-0 z-[110]">
       {/* Backdrop — tap outside to close */}
       <div
         className="absolute inset-0 bg-[var(--primary)]/60 backdrop-blur-sm"
@@ -189,36 +186,9 @@ export function MemberSignupModal({
             <h2 id="member-popup-title" className="mt-4 text-2xl font-bold tracking-tight">
               You&rsquo;re in!
             </h2>
-            <p className="mt-2 text-sm text-[var(--primary)]/70">
-              Here&rsquo;s your 10% member discount code:
-            </p>
-
-            <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl border-2 border-dashed border-[var(--accent)] bg-[var(--muted)] py-3 pl-5 pr-3">
-              <span className="min-w-0 font-mono text-xl sm:text-2xl font-bold tracking-[0.15em]">
-                {MEMBER_DISCOUNT_CODE}
-              </span>
-              <button
-                type="button"
-                onClick={copyCode}
-                className="h-10 w-24 flex-shrink-0 rounded-xl bg-white text-sm font-bold shadow-sm ring-1 ring-[var(--border)] transition-colors hover:bg-[var(--accent)]/10"
-              >
-                {copied ? "Copied!" : "Copy"}
-              </button>
-            </div>
-
-            <p className="mt-3 text-xs text-[var(--primary)]/60 leading-relaxed">
-              {/* New accounts get the code by email too: nudge them to rescue it from junk. */}
-              {signedUpVia === "create" ? (
-                <>
-                  We&rsquo;ve also sent it to{" "}
-              <span className="font-semibold text-[var(--primary)]/85">{email.trim().toLowerCase()}</span>.
-              Not in your inbox? <span className="font-semibold text-[var(--primary)]/85">Check Junk</span> and
-              mark us <span className="font-semibold text-[var(--primary)]/85">Not spam</span>.
-                </>
-              ) : (
-                "Enter it at checkout for 10% off your order."
-              )}
-            </p>
+            <MemberPricesOn
+              newEmail={signedUpVia === "create" ? email.trim().toLowerCase() : undefined}
+            />
 
             <button
               type="button"
@@ -228,22 +198,22 @@ export function MemberSignupModal({
               }}
               className="btn-primary mt-6 inline-flex w-full min-h-14 items-center justify-center rounded-2xl px-6 py-3 text-lg font-semibold"
             >
-              Start shopping <span aria-hidden="true" className="ml-2">→</span>
+              Start Shopping <span aria-hidden="true" className="ml-2">→</span>
             </button>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-5">
             <div className="pr-8">
               <p className="text-xs font-bold tracking-[0.18em] text-[var(--accent-dark)]">
-                MEMBERS SAVE 10%
+                MEMBER PRICES
               </p>
               <h2 id="member-popup-title" className="mt-1 text-2xl font-bold tracking-tight">
-                {view === "signin" ? "Welcome back" : "Get 10% off your order"}
+                {view === "signin" ? "Welcome back" : "Unlock member prices"}
               </h2>
               <p className="mt-1 text-sm text-[var(--primary)]/60">
                 {view === "signin"
-                  ? "Sign in to unlock your 10% member discount."
-                  : "Create your free account and get your code instantly."}
+                  ? "Sign in to turn your member prices back on."
+                  : `Up to ${MEMBER_TOP_PCT}% off vials, applied automatically. No code needed.`}
               </p>
             </div>
 
@@ -323,7 +293,7 @@ export function MemberSignupModal({
                   ? "Sign in"
                   : submitting
                     ? "Creating account..."
-                    : "Create Account & Get 10% Off"}
+                    : "Unlock My Member Prices"}
               </button>
               {view === "create" && (
                 <p className="mt-3 text-center text-xs text-[var(--primary)]/50 leading-relaxed">
