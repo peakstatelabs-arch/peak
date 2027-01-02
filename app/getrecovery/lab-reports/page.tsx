@@ -2,7 +2,7 @@ import { LogoMenu } from "@/app/components/sale/LogoMenu";
 import type { Metadata } from "next";
 import { Container } from "@/app/components/Container";
 import { siteCopy } from "@/content/siteCopy";
-import { PURITY_TESTS } from "@/app/purity-tests/data";
+import { LAB_NAME, PURITY_TESTS } from "@/app/purity-tests/data";
 import { RECOVERY_STACK_NAME } from "../recoveryStack";
 
 export const metadata: Metadata = {
@@ -13,11 +13,11 @@ export const metadata: Metadata = {
 };
 
 // The three compounds in the stack, with the purity printed on each COA.
-const REPORTS = [
-  { slug: "bpc-tb", purity: "99.68%" },
-  { slug: "kpv", purity: "99.36%" },
-  { slug: "ghkcu", purity: "99.94%" },
-].map((r) => ({ ...r, test: PURITY_TESTS[r.slug] }));
+const REPORTS = ["bpc-tb", "kpv", "ghkcu"].map((slug) => ({
+  slug,
+  purity: PURITY_TESTS[slug].purity,
+  test: PURITY_TESTS[slug],
+}));
 
 export default function RecoveryLabReportsPage() {
   return (
@@ -58,7 +58,7 @@ export default function RecoveryLabReportsPage() {
             <div className="text-center">
               <div className="inline-flex items-center gap-2 rounded-full border border-[var(--accent)]/40 bg-[var(--accent)]/15 px-4 py-2 text-xs sm:text-sm font-bold tracking-wider text-[var(--accent-dark)] uppercase">
                 <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
-                <span>Third-Party Tested · ILS Laboratories</span>
+                <span>Tested By {LAB_NAME}</span>
               </div>
               <h1 className="mt-5 text-3xl sm:text-4xl font-bold tracking-tight">
                 {RECOVERY_STACK_NAME} Lab Reports

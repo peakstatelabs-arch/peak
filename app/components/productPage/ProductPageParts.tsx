@@ -1,3 +1,4 @@
+import { LAB_NAME } from "@/app/purity-tests/data";
 // Shared sections for the /getreta-style product pages (/getcjc,
 // /getrecovery). Markup and styling mirror app/getreta/page.tsx so the pages
 // read as one family.
@@ -257,7 +258,7 @@ export function CoaSection({
               {buttonLabel} <span aria-hidden="true">→</span>
             </a>
             <p className="mt-3 text-xs text-[var(--primary)]/55">
-              Full certificates of analysis from ILS Laboratories · opens in a
+              Full certificates of analysis from {LAB_NAME} · opens in a
               new tab
             </p>
           </div>

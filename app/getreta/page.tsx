@@ -1,3 +1,4 @@
+import { PURITY_TESTS } from "@/app/purity-tests/data";
 import type { Metadata } from "next";
 import { Container } from "@/app/components/Container";
 import { LogoMenu } from "@/app/components/sale/LogoMenu";
@@ -419,7 +420,7 @@ export default async function GetRetaPage() {
           <CoaSection
             intro="Every lot is third-party tested for identity and purity before it ships — and a copy of the certificate comes in every box."
             results={[
-              { product: "Retatrutide", dose: "20mg", purity: "99.93%" },
+              { product: "Retatrutide", dose: "20mg", purity: PURITY_TESTS.reta.purity },
             ]}
             href="/purity-tests/reta?from=getreta"
             buttonLabel="View The Lab Report"

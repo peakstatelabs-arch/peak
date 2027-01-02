@@ -1,13 +1,14 @@
+import { PURITY_TESTS } from "@/app/purity-tests/data";
 import type { ProductSlug } from "@/app/lib/bfStacks";
 
-// Latest COA results per compound (same figures as the product pages).
+// Latest COA results per compound; the figures live in purity-tests/data.ts.
 const LAB: Record<ProductSlug, { name: string; dose: string; purity: string; href: string }> = {
-  retatrutide: { name: "Retatrutide", dose: "20mg", purity: "99.93% purity (HPLC)", href: "/purity-tests/reta" },
-  "cjc-ipamorelin": { name: "CJC-1295/Ipamorelin Blend", dose: "10mg", purity: "99.12% purity (HPLC)", href: "/purity-tests/cjc-ipa" },
-  "bpc-tb500": { name: "BPC-157/TB-500 Blend", dose: "20mg", purity: "99.68% purity (HPLC)", href: "/purity-tests/bpc-tb" },
-  kpv: { name: "KPV", dose: "10mg", purity: "99.36% purity (HPLC)", href: "/purity-tests/kpv" },
-  "ghk-cu": { name: "GHK-Cu", dose: "50mg", purity: "99.94% purity (HPLC)", href: "/purity-tests/ghkcu" },
-  nad: { name: "NAD+", dose: "500mg", purity: "99.18% purity (HPLC)", href: "/purity-tests/nad" },
+  retatrutide: { name: "Retatrutide", dose: "20mg", purity: `${PURITY_TESTS.reta.purity} purity (HPLC)`, href: "/purity-tests/reta" },
+  "cjc-ipamorelin": { name: "CJC-1295/Ipamorelin Blend", dose: "10mg", purity: `${PURITY_TESTS["cjc-ipa"].purity} purity (HPLC)`, href: "/purity-tests/cjc-ipa" },
+  "bpc-tb500": { name: "BPC-157/TB-500 Blend", dose: "20mg", purity: `${PURITY_TESTS["bpc-tb"].purity} purity (HPLC)`, href: "/purity-tests/bpc-tb" },
+  kpv: { name: "KPV", dose: "10mg", purity: `${PURITY_TESTS.kpv.purity} purity (HPLC)`, href: "/purity-tests/kpv" },
+  "ghk-cu": { name: "GHK-Cu", dose: "50mg", purity: `${PURITY_TESTS.ghkcu.purity} purity (HPLC)`, href: "/purity-tests/ghkcu" },
+  nad: { name: "NAD+", dose: "500mg", purity: `${PURITY_TESTS.nad.purity} purity (HPLC)`, href: "/purity-tests/nad" },
 };
 
 /** Green PASS badges for each compound, linking to its lab report. */

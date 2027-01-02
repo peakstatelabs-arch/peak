@@ -1,3 +1,4 @@
+import { PURITY_TESTS } from "@/app/purity-tests/data";
 import type { Metadata } from "next";
 import { Container } from "@/app/components/Container";
 import { Section } from "@/app/components/Section";
@@ -201,7 +202,7 @@ export default function GetCjcPage() {
           <CoaSection
             intro="Every lot is third-party tested for identity and purity before it ships — and a copy of the certificate comes in every box."
             results={[
-              { product: "CJC-1295 + Ipamorelin", dose: "10mg blend", purity: "99.12%" },
+              { product: "CJC-1295 + Ipamorelin", dose: "10mg blend", purity: PURITY_TESTS["cjc-ipa"].purity },
             ]}
             href="/purity-tests/cjc-ipa?from=getcjc"
             buttonLabel="View The Lab Report"
