@@ -65,7 +65,7 @@ export default function RecoveryLabReportsPage() {
               </h1>
               <p className="mt-3 text-base sm:text-lg text-[var(--primary)]/70 max-w-2xl mx-auto leading-relaxed">
                 The certificates of analysis for the current lot of each
-                peptide in the stack. Tap any page to open it full size.
+                peptide in the stack. Tap any page to open the PDF.
               </p>
 
               {/* Jump links */}
@@ -96,7 +96,7 @@ export default function RecoveryLabReportsPage() {
                   {test.images.map((src, i) => (
                     <a
                       key={src}
-                      href={encodeURI(src)}
+                      href={i === 0 ? test.pdf : `${test.pdf}#page=${i + 1}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="group block overflow-hidden rounded-3xl border border-[var(--border)] bg-white shadow-sm card-hover"
@@ -114,7 +114,7 @@ export default function RecoveryLabReportsPage() {
                           Page {i + 1} of {test.images.length}
                         </p>
                         <span className="text-xs font-semibold text-[var(--primary)]/60 group-hover:text-[var(--accent-dark)]">
-                          Open full size ↗
+                          Open PDF ↗
                         </span>
                       </div>
                     </a>

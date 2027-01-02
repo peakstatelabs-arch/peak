@@ -99,7 +99,7 @@ export default async function PurityTestPage({
               {test.images.map((src, i) => (
                 <a
                   key={src}
-                  href={src}
+                  href={i === 0 ? test.pdf : `${test.pdf}#page=${i + 1}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="group block rounded-3xl bg-white border border-[var(--border)] shadow-sm overflow-hidden card-hover"
@@ -128,7 +128,7 @@ export default async function PurityTestPage({
                       </p>
                     </div>
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)]/60 group-hover:text-[var(--accent-dark)] transition-colors">
-                      Open full size
+                      Open PDF
                       <svg
                         className="w-3.5 h-3.5"
                         fill="none"
